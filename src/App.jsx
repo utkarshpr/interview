@@ -17,6 +17,15 @@ const navGroups = [
   { id:'track', label:'Track & plan', items:[['notes','Notes',StickyNote],['calendar','Calendar',CalendarDays],['insights','Insights',ChartNoAxesCombined]] },
   { id:'data', label:'Data', items:[['dbcheck','Database status',Database],['backup','Backup & sync',Cloud]] },
 ];
+const filters = [
+  { id:'none', name:'None' },
+  { id:'pixel', name:'Pixel' },
+  { id:'glass', name:'Glass' },
+  { id:'crt', name:'CRT' },
+  { id:'grain', name:'Grain' },
+  { id:'neon', name:'Neon' },
+  { id:'mono', name:'Mono' },
+];
 const NAV_GROUPS_KEY = 'backend-atlas.navgroups';
 const themes = [
   { id:'light', name:'Light', colors:['#f4f6f9','#2f7d5b'] },
@@ -328,6 +337,7 @@ function LearningApp({ catalog, onLogout }) {
   const profile = store.profiles.find((entry) => entry.id === store.activeProfileId) || store.profiles[0];
   const systemTheme = 'sage';
   const theme = themes.some((entry) => entry.id === profile?.preferences?.theme) ? profile.preferences.theme : systemTheme;
+  const fx = filters.some((entry) => entry.id === profile?.preferences?.fx) ? profile.preferences.fx : 'none';
   const isLight = theme === 'light';
   const lastDarkTheme = profile?.preferences?.lastDarkTheme || 'midnight';
   function toggleColorMode() {
@@ -552,7 +562,7 @@ function LearningApp({ catalog, onLogout }) {
   }
 
   return (
-    <div className="app-shell" data-theme={theme}>
+    <div className="app-shell" data-theme={theme} data-fx={fx !== 'none' ? fx : undefined}>
       <aside id="app-sidebar" className={`sidebar${navOpen ? ' is-open' : ''}`} onClick={(event) => { if (event.target.closest('.nav-link, .brand')) setNavOpen(false); }}>
         <button className="brand" onClick={openOverview} aria-label="Go to dashboard">
           <span className="brand-mark"><span /><span /><span /><span /></span>
@@ -605,7 +615,7 @@ function LearningApp({ catalog, onLogout }) {
             <button className="mode-toggle" onClick={toggleColorMode} aria-label={isLight ? 'Switch to dark mode' : 'Switch to light mode'} title={isLight ? 'Switch to dark mode' : 'Switch to light mode'}>{isLight ? <Moon size={16}/> : <Sun size={16}/>}</button>
             <div className="theme-menu-wrap">
               <button className="theme-trigger" aria-expanded={themeOpen} aria-label="Choose appearance theme" onClick={() => setThemeOpen((value) => !value)}><span className="theme-trigger-dot" style={{background:themes.find((entry)=>entry.id===theme)?.colors[1]}}/><span>Theme</span><ChevronDown size={14}/></button>
-              {themeOpen && <div className="theme-popover" role="dialog" aria-label="Appearance themes"><strong>Theme</strong>{themes.map((option)=><button key={option.id} className={`theme-option${theme===option.id?' is-selected':''}`} aria-pressed={theme===option.id} onClick={()=>{updatePreferences({theme:option.id});setThemeOpen(false);}}><span className="theme-swatch" style={{'--swatch-dark':option.colors[0],'--swatch-accent':option.colors[1]}}/><span>{option.name}</span>{theme===option.id&&<Icon name="check" size={15}/>}</button>)}</div>}
+              {themeOpen && <div className="theme-popover" role="dialog" aria-label="Appearance themes"><strong>Theme</strong>{themes.map((option)=><button key={option.id} className={`theme-option${theme===option.id?' is-selected':''}`} aria-pressed={theme===option.id} onClick={()=>{updatePreferences({theme:option.id});setThemeOpen(false);}}><span className="theme-swatch" style={{'--swatch-dark':option.colors[0],'--swatch-accent':option.colors[1]}}/><span>{option.name}</span>{theme===option.id&&<Icon name="check" size={15}/>}</button>)}<strong className="fx-heading">Filter</strong><div className="fx-grid">{filters.map((option)=><button key={option.id} className={`fx-chip${fx===option.id?' is-selected':''}`} aria-pressed={fx===option.id} onClick={()=>updatePreferences({fx:option.id})}>{option.name}</button>)}</div></div>}
             </div>
             <div className="user-menu-wrap">
               <button className="top-avatar" aria-expanded={userMenu} aria-label="Account menu" onClick={() => setUserMenu((value) => !value)}>{(profile?.name || 'M').slice(0, 1).toUpperCase()}</button>
