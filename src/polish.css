@@ -362,3 +362,11 @@
 .app-shell[data-fx="mono"] .page-content,.app-shell[data-fx="mono"] .sidebar { filter:grayscale(1) contrast(1.12); }
 
 @media (prefers-reduced-motion:reduce) { .app-shell[data-fx="crt"]::after { animation:none; } }
+
+/* Biometric lock screen */
+.bio-lock{min-height:100dvh;display:grid;place-items:center;padding:24px;position:relative;background:#0b1018;color:#e8efe9}
+.bio-lock-card{position:relative;z-index:1;width:min(360px,100%);display:grid;gap:14px;justify-items:center;text-align:center;padding:32px 24px;border-radius:20px;background:#10161f;border:1px solid rgba(255,255,255,.08)}
+.bio-lock-card h2{margin:0;font-weight:500}
+.bio-lock-card p{margin:0;opacity:.7}
+.bio-lock-card .primary-button{width:100%;min-height:48px}
+.bio-lock-link{background:none;border:0;color:inherit;opacity:.65;text-decoration:underline;cursor:pointer;min-height:44px}

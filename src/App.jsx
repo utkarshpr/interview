@@ -5,6 +5,7 @@ import { resolvePrerequisites } from './data/prerequisites.js';
 import { resolveTopicContent } from './data/topicContent.js';
 import { HLDWhiteboard, LLDStudio } from './DesignViews.jsx';
 import { supabase, supabaseConfigured, adminEmail } from './supabase.js';
+import { biometricEnabled, verifyBiometric, enableBiometric, disableBiometric, useBiometric } from './biometric.js';
 import { AnimatePresence, LazyMotion, MotionConfig, domAnimation, m as motion } from 'framer-motion';
 import { ArrowRight, BookOpen, Download, Menu, Moon, Sun, X, CalendarDays, ChartNoAxesCombined, ChevronDown, Cloud, Code2, Database, Eye, EyeOff, Layers3, LayoutDashboard, LoaderCircle, LockKeyhole, LogOut, Mail, Map as MapIcon, Mic2, Network, PencilLine, Repeat2, ShieldCheck, Sparkles, StickyNote } from 'lucide-react';
 
@@ -233,8 +234,44 @@ function AdminGate({ children }) {
   const openDevPreview=import.meta.env.DEV?()=>setDevPreview(true):undefined;
   if(authLoading||busy&&session?.user&&authorized===false&&!authError)return <AuthLoading/>;
   if(!supabaseConfigured||!adminEmail)return <AdminLogin setupRequired onSubmit={signIn} busy={busy} error={authError} onDevPreview={openDevPreview}/>;
-  if(session?.user&&authorized)return children(signOut);
+  if(session?.user&&authorized)return <BiometricLock onUsePassword={signOut}>{children(signOut)}</BiometricLock>;
   return <AdminLogin onSubmit={signIn} busy={busy} error={authError} onDevPreview={openDevPreview}/>;
+}
+
+const LOCK_AFTER_MS=2*60*1000;
+function BiometricLock({children,onUsePassword}){
+  const {enabled}=useBiometric();
+  const [locked,setLocked]=useState(()=>biometricEnabled());
+  const [error,setError]=useState('');
+  const [checking,setChecking]=useState(false);
+  const hiddenAt=useRef(0);
+  useEffect(()=>{
+    const onVisibility=()=>{
+      if(document.hidden){hiddenAt.current=Date.now();return;}
+      if(hiddenAt.current&&Date.now()-hiddenAt.current>LOCK_AFTER_MS&&biometricEnabled())setLocked(true);
+      hiddenAt.current=0;
+    };
+    document.addEventListener('visibilitychange',onVisibility);
+    return()=>document.removeEventListener('visibilitychange',onVisibility);
+  },[]);
+  const unlock=async()=>{
+    setChecking(true);setError('');
+    try{await verifyBiometric();setLocked(false);}
+    catch{setError('Could not verify. Try again, or use your password.');}
+    setChecking(false);
+  };
+  if(!(locked&&enabled))return children;
+  return <main className="bio-lock">
+    <div className="login-atmosphere" aria-hidden="true"><i/><i/><i/></div>
+    <section className="bio-lock-card">
+      <div className="login-lock"><LockKeyhole size={21}/></div>
+      <h2>Backend Atlas is locked</h2>
+      <p>Use your fingerprint or face to continue.</p>
+      <button className="primary-button" onClick={unlock} disabled={checking}>{checking?'Waiting…':'Unlock'}</button>
+      {error&&<p className="login-warning">{error}</p>}
+      <button className="bio-lock-link" onClick={onUsePassword}>Sign out and use password</button>
+    </section>
+  </main>;
 }
 
 function AuthLoading(){
@@ -280,6 +317,7 @@ function LearningApp({ catalog, onLogout }) {
   const [themeOpen, setThemeOpen] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
   const [userMenu, setUserMenu] = useState(false);
+  const bio = useBiometric();
   const [openGroups, setOpenGroups] = useState(() => {
     try { return { practice:true, design:true, track:false, data:false, curriculum:true, ...JSON.parse(localStorage.getItem(NAV_GROUPS_KEY)) }; } catch { return { practice:true, design:true, track:false, data:false, curriculum:true }; }
   });
@@ -623,6 +661,7 @@ function LearningApp({ catalog, onLogout }) {
                 <div className="user-popover-head"><strong>{profile?.name || 'My learning plan'}</strong><small>Local profile</small></div>
                 <button role="menuitem" onClick={() => { setProfileMode('rename'); setProfileDraft(profile.name); setProfileOpen(true); setUserMenu(false); }}><Icon name="user" size={15}/> Edit profile</button>
                 <a role="menuitem" href="/senior-backend-interview-preparation.pdf" target="_blank" rel="noreferrer" onClick={() => setUserMenu(false)}><BookOpen size={15}/> Open guide PDF</a>
+                {bio.supported && <button role="menuitem" onClick={async () => { setUserMenu(false); try { if (bio.enabled) disableBiometric(); else await enableBiometric(); } catch { /* cancelled */ } }}><LockKeyhole size={15}/> {bio.enabled ? 'Turn off biometric unlock' : 'Turn on biometric unlock'}</button>}
                 <button role="menuitem" onClick={() => { setUserMenu(false); onLogout(); }}><LogOut size={15}/> Sign out</button>
               </div>}
             </div>
