@@ -318,6 +318,7 @@ function LearningApp({ catalog, onLogout }) {
   const [navOpen, setNavOpen] = useState(false);
   const [userMenu, setUserMenu] = useState(false);
   const bio = useBiometric();
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const [openGroups, setOpenGroups] = useState(() => {
     try { return { practice:true, design:true, track:false, data:false, curriculum:true, ...JSON.parse(localStorage.getItem(NAV_GROUPS_KEY)) }; } catch { return { practice:true, design:true, track:false, data:false, curriculum:true }; }
   });
@@ -364,13 +365,12 @@ function LearningApp({ catalog, onLogout }) {
     const handleShortcut = (event) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
-        if (!activeSectionId) setActiveSectionId(catalog.sections[0]?.id);
-        window.setTimeout(() => searchRef.current?.focus(), 30);
+        setPaletteOpen((value) => !value);
       }
     };
     window.addEventListener('keydown', handleShortcut);
     return () => window.removeEventListener('keydown', handleShortcut);
-  }, [activeSectionId]);
+  }, []);
 
   const profile = store.profiles.find((entry) => entry.id === store.activeProfileId) || store.profiles[0];
   const systemTheme = 'sage';
@@ -410,6 +410,7 @@ function LearningApp({ catalog, onLogout }) {
     const reviewAt = profile?.itemData?.[item.id]?.reviewAt;
     return reviewAt && reviewAt <= clock;
   });
+  const weakItems = catalog.sections.flatMap((section) => section.topics.flatMap((topic) => topic.items.map((item) => ({ ...item, section, topic })))).filter((item) => ['learning', 'practicing'].includes(profile?.itemData?.[item.id]?.confidence) && !completed.has(item.id));
   const todayKey = localDay();
   const activeTodayMinutes = profile?.activeSession && localDay(new Date(profile.activeSession)) === todayKey ? Math.floor((clock-profile.activeSession)/60000) : 0;
   const todayMinutes = (profile?.sessions || []).filter((session) => session.date === todayKey).reduce((sum, session) => sum + session.minutes, 0) + activeTodayMinutes;
@@ -650,6 +651,7 @@ function LearningApp({ catalog, onLogout }) {
           <div className="breadcrumbs"><span>Learning workspace</span><b>/</b><strong>{activeSection ? activeSection.title : ({ roadmap:'24-week roadmap', practice:'Practice answers', coding:'Coding practice', mock:'Mock interview', flashcards:'Flashcards', notes:'Notes', calendar:'Interview & event calendar', dbcheck:'Database status', hldboard:'HLD whiteboard', lld:'LLD practice', insights:'Progress insights', backup:'Backup & sync' }[activeView] || 'Overview')}</strong></div>
           <div className="top-actions">
             {installEvent && <button className="install-button" onClick={installApp} title="Install Backend Atlas as an app"><Download size={15}/><span>Install app</span></button>}
+            <button className="mode-toggle" onClick={() => setPaletteOpen(true)} aria-label="Search everything" title="Search everything (⌘K)"><Icon name="search" size={16}/></button>
             <button className="mode-toggle" onClick={toggleColorMode} aria-label={isLight ? 'Switch to dark mode' : 'Switch to light mode'} title={isLight ? 'Switch to dark mode' : 'Switch to light mode'}>{isLight ? <Moon size={16}/> : <Sun size={16}/>}</button>
             <div className="theme-menu-wrap">
               <button className="theme-trigger" aria-expanded={themeOpen} aria-label="Choose appearance theme" onClick={() => setThemeOpen((value) => !value)}><span className="theme-trigger-dot" style={{background:themes.find((entry)=>entry.id===theme)?.colors[1]}}/><span>Theme</span><ChevronDown size={14}/></button>
@@ -702,6 +704,7 @@ function LearningApp({ catalog, onLogout }) {
           completedSections={completedSections}
           activeTopics={activeTopics}
           nextItem={nextItem}
+          weakItems={weakItems}
           onOpen={openSection}
           onContinue={startNext}
           completed={completed}
@@ -738,6 +741,7 @@ function LearningApp({ catalog, onLogout }) {
           <button className="text-button" onClick={() => { setProfileDraft(''); setProfileOpen(false); }}>Cancel</button>
         </section>
       </div>}
+      {paletteOpen && <CommandPalette catalog={catalog} onClose={() => setPaletteOpen(false)} onPick={(entry) => { setPaletteOpen(false); openTopic(entry.sectionId, entry.topicId); }}/>}
     </div>
   );
 }
@@ -801,7 +805,64 @@ function RoadmapView({ catalog, completed, itemData, now, onOpenTopic }) {
   </div>;
 }
 
-function Dashboard({ catalog, profile, stats, completedSections, activeTopics, nextItem, onOpen, onContinue, completed, reviewItems, sessions, activeSession, clock, todayMinutes, totalMinutes, studyStreak, preferences, reminderMessage, onUpdatePreferences, onSetReminder, onStartSession, onFinishSession, onReviewItem, onOpenFlashcards }) {
+function CommandPalette({ catalog, onPick, onClose }) {
+  const [query, setQuery] = useState('');
+  const [active, setActive] = useState(0);
+  const index = useMemo(() => catalog.sections.flatMap((section) => section.topics.flatMap((topic) => [
+    { key:`t-${topic.id}`, label:topic.title, hint:section.title, kind:'Topic', sectionId:section.id, topicId:topic.id, hay:`${topic.title} ${section.title}`.toLowerCase() },
+    ...topic.items.map((item) => ({ key:item.id, label:item.text, hint:`${topic.title} · ${section.title}`, kind:item.kind || 'Item', sectionId:section.id, topicId:topic.id, hay:`${item.text} ${topic.title}`.toLowerCase() })),
+  ])), [catalog]);
+  const results = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return [];
+    const tokens = q.split(/\s+/);
+    const out = [];
+    for (const entry of index) {
+      if (!tokens.every((token) => entry.hay.includes(token))) continue;
+      const score = (entry.label.toLowerCase().startsWith(q) ? 0 : entry.hay.includes(q) ? 1 : 2) + (entry.kind === 'Topic' ? 0 : .5);
+      out.push({ entry, score });
+    }
+    return out.sort((a, b) => a.score - b.score).slice(0, 30).map((row) => row.entry);
+  }, [query, index]);
+  useEffect(() => setActive(0), [query]);
+  const onKey = (event) => {
+    if (event.key === 'Escape') onClose();
+    else if (event.key === 'ArrowDown') { event.preventDefault(); setActive((value) => Math.min(value + 1, results.length - 1)); }
+    else if (event.key === 'ArrowUp') { event.preventDefault(); setActive((value) => Math.max(value - 1, 0)); }
+    else if (event.key === 'Enter' && results[active]) onPick(results[active]);
+  };
+  return <div className="palette-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+    <div className="palette" role="dialog" aria-label="Search everything" onKeyDown={onKey}>
+      <label className="palette-input"><Icon name="search" size={18}/><input autoFocus value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search all topics and questions…" aria-label="Search all topics and questions"/><kbd>Esc</kbd></label>
+      <div className="palette-results" role="listbox">
+        {!query.trim() && <p className="palette-empty">Type to search {fmt.format(index.length)} topics and items.</p>}
+        {query.trim() && !results.length && <p className="palette-empty">No matches for “{query}”.</p>}
+        {results.map((entry, position) => <button key={entry.key} role="option" aria-selected={position === active} className={`palette-row${position === active ? ' is-active' : ''}`} onMouseEnter={() => setActive(position)} onClick={() => onPick(entry)}>
+          <span className="palette-kind">{entry.kind}</span><span className="palette-text"><strong>{entry.label}</strong><small>{entry.hint}</small></span>
+        </button>)}
+      </div>
+    </div>
+  </div>;
+}
+
+function TodayCard({ stats, nextItem, reviewItems, weakItems, onContinue, onReviewItem }) {
+  if (!stats.done && !reviewItems.length && !weakItems.length) {
+    return <section className="today-card today-card--start">
+      <div><div className="eyebrow eyebrow--muted">START HERE</div><h2>Begin with {nextItem?.section.title || 'the first section'}</h2><p>{nextItem ? `First up: ${nextItem.topic.title}. Tick items as you learn them and this page will plan your days.` : 'Pick a section from the sidebar.'}</p></div>
+      <button className="primary-button" onClick={onContinue} disabled={!nextItem}>Start learning <Icon name="arrow" size={17}/></button>
+    </section>;
+  }
+  const picks = [...reviewItems.slice(0, 3).map((item) => ({ item, tag:'Review due' })), ...weakItems.filter((item) => !reviewItems.some((due) => due.id === item.id)).slice(0, 3).map((item) => ({ item, tag:'Weak spot' }))].slice(0, 5);
+  return <section className="today-card">
+    <div className="study-tool-heading"><div><div className="eyebrow eyebrow--muted">TODAY'S PLAN</div><h2>Pick up where you left off</h2></div></div>
+    <div className="today-list">
+      {picks.map(({ item, tag }) => <button key={item.id} onClick={() => onReviewItem(item)}><span className="today-tag">{tag}</span><span><strong>{item.text}</strong><small>{item.topic.title} · {item.section.title}</small></span></button>)}
+      {nextItem && <button onClick={onContinue}><span className="today-tag today-tag--new">New</span><span><strong>{nextItem.text}</strong><small>{nextItem.topic.title} · {nextItem.section.title}</small></span></button>}
+    </div>
+  </section>;
+}
+
+function Dashboard({ catalog, profile, stats, completedSections, activeTopics, nextItem, onOpen, onContinue, completed, reviewItems, sessions, activeSession, clock, todayMinutes, totalMinutes, studyStreak, preferences, reminderMessage, onUpdatePreferences, onSetReminder, onStartSession, onFinishSession, onReviewItem, onOpenFlashcards, weakItems }) {
   const elapsed = activeSession ? Math.floor((clock - activeSession) / 1000) : 0;
   const recentSessions = [...sessions].slice(-5).reverse();
   return <div className="page-content dashboard-page">
@@ -815,6 +876,8 @@ function Dashboard({ catalog, profile, stats, completedSections, activeTopics, n
         <span>{stats.done ? 'Continue learning' : 'Start learning'}</span><Icon name="arrow" size={17}/>
       </button>
     </section>
+
+    <TodayCard stats={stats} nextItem={nextItem} reviewItems={reviewItems} weakItems={weakItems} onContinue={onContinue} onReviewItem={onReviewItem}/>
 
     <section className="summary-grid" aria-label="Learning progress summary">
       <article className="summary-card summary-card--lead">
