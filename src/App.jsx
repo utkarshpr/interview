@@ -4,10 +4,12 @@ import { BackupView, CalendarView, CloudSyncPanel, CodingPracticeView, Flashcard
 import { resolvePrerequisites } from './data/prerequisites.js';
 import { resolveTopicContent } from './data/topicContent.js';
 import { HLDWhiteboard, LLDStudio } from './DesignViews.jsx';
+import { DailyPlanBanner, DailyPlanView, defaultPlanSettings } from './DailyPlan.jsx';
+import { ItemNote } from './NoteModal.jsx';
 import { supabase, supabaseConfigured, adminEmail } from './supabase.js';
 import { biometricEnabled, verifyBiometric, enableBiometric, disableBiometric, useBiometric } from './biometric.js';
 import { AnimatePresence, LazyMotion, MotionConfig, domAnimation, m as motion } from 'framer-motion';
-import { ArrowRight, BookOpen, Download, Menu, Moon, Sun, X, CalendarDays, ChartNoAxesCombined, ChevronDown, Cloud, Code2, Database, Eye, EyeOff, Layers3, LayoutDashboard, LoaderCircle, LockKeyhole, LogOut, Mail, Map as MapIcon, Mic2, Network, PencilLine, Repeat2, ShieldCheck, Sparkles, StickyNote } from 'lucide-react';
+import { ArrowRight, BookOpen, Download, Menu, Moon, Sun, X, CalendarDays, ChartNoAxesCombined, ChevronDown, Cloud, Code2, Database, Eye, EyeOff, Layers3, LayoutDashboard, CalendarCheck, LoaderCircle, LockKeyhole, LogOut, Mail, Map as MapIcon, Mic2, Network, PencilLine, Repeat2, ShieldCheck, Sparkles, StickyNote } from 'lucide-react';
 
 const STORAGE_KEY = 'backend-atlas.progress.v1';
 const fmt = new Intl.NumberFormat('en');
@@ -110,14 +112,6 @@ function answerOutline(item) {
   if (/design|architect|scal/i.test(text)) return 'Requirements, core components, trade-offs, failure modes…';
   if (/^what is|^what are|^define/i.test(text)) return 'One-line definition, why it exists, a short example…';
   return 'Your answer outline: definition, example, trade-offs…';
-}
-
-function ItemNote({ label, value, onChange, placeholder = 'Add a note, example, or answer outline…' }) {
-  const [open, setOpen] = useState(false);
-  return <>
-    <button type="button" className={`note-toggle${value ? ' note-toggle--has' : ''}${open ? ' is-open' : ''}`} aria-expanded={open} onClick={() => setOpen((current) => !current)}><PencilLine size={13}/><span>{value ? 'Note' : 'Add note'}</span></button>
-    {open && <textarea className="item-note" autoFocus aria-label={`Notes for ${label}`} placeholder={placeholder} value={value} onChange={(event) => onChange(event.target.value)} rows={3}/>}
-  </>;
 }
 
 function getStats(section, completed) {
@@ -438,6 +432,11 @@ function LearningApp({ catalog, onLogout }) {
     }
   }, [clock, profile?.preferences?.reminderEnabled, profile?.preferences?.reminderTime, profile?.preferences?.dailyGoalMinutes, todayMinutes, todayKey]);
 
+  const savedPlan = profile?.preferences?.plan;
+  const planSettings = useMemo(() => savedPlan || defaultPlanSettings(completed), [savedPlan, profile?.id]);
+  useEffect(() => { if (!savedPlan) updatePreferences({ plan: planSettings }); }, [savedPlan, profile?.id]);
+  const updatePlan = (patch) => updatePreferences({ plan: { ...planSettings, ...patch } });
+
   function toggleItem(itemId) {
     setStore((current) => {
       const selected = current.profiles.find((entry) => entry.id === current.activeProfileId);
@@ -608,6 +607,7 @@ function LearningApp({ catalog, onLogout }) {
           <span className="brand-copy"><strong>Backend Atlas</strong><small>V2 · Senior engineer workspace</small></span>
         </button>
         <div className="side-main">
+          <button className={`nav-link ${activeView === 'daily' ? 'is-active' : ''}`} onClick={() => openFeature('daily')}><CalendarCheck size={16}/><span>Daily timetable</span></button>
           <button className={`nav-link ${activeView === 'overview' ? 'is-active' : ''}`} onClick={openOverview}><LayoutDashboard size={16}/><span>Overview</span></button>
           <button className={`nav-link roadmap-nav ${activeView === 'roadmap' ? 'is-active' : ''}`} onClick={openRoadmap}><MapIcon size={16}/><span>24-week roadmap</span></button>
         </div>
@@ -648,7 +648,7 @@ function LearningApp({ catalog, onLogout }) {
       <main className="main-area">
         <header className="topbar">
           <button className="nav-toggle" aria-label={navOpen ? 'Close navigation' : 'Open navigation'} aria-expanded={navOpen} aria-controls="app-sidebar" onClick={() => setNavOpen((value) => !value)}>{navOpen ? <X size={20}/> : <Menu size={20}/>}</button>
-          <div className="breadcrumbs"><span>Learning workspace</span><b>/</b><strong>{activeSection ? activeSection.title : ({ roadmap:'24-week roadmap', practice:'Practice answers', coding:'Coding practice', mock:'Mock interview', flashcards:'Flashcards', notes:'Notes', calendar:'Interview & event calendar', dbcheck:'Database status', hldboard:'HLD whiteboard', lld:'LLD practice', insights:'Progress insights', backup:'Backup & sync' }[activeView] || 'Overview')}</strong></div>
+          <div className="breadcrumbs"><span>Learning workspace</span><b>/</b><strong>{activeSection ? activeSection.title : ({ daily:'Daily timetable', roadmap:'24-week roadmap', practice:'Practice answers', coding:'Coding practice', mock:'Mock interview', flashcards:'Flashcards', notes:'Notes', calendar:'Interview & event calendar', dbcheck:'Database status', hldboard:'HLD whiteboard', lld:'LLD practice', insights:'Progress insights', backup:'Backup & sync' }[activeView] || 'Overview')}</strong></div>
           <div className="top-actions">
             {installEvent && <button className="install-button" onClick={installApp} title="Install Backend Atlas as an app"><Download size={15}/><span>Install app</span></button>}
             <button className="mode-toggle" onClick={() => setPaletteOpen(true)} aria-label="Search everything" title="Search everything (⌘K)"><Icon name="search" size={16}/></button>
@@ -686,7 +686,8 @@ function LearningApp({ catalog, onLogout }) {
           setFilter={setFilter}
           searchRef={searchRef}
           onBack={openOverview}
-        /> : activeView === 'roadmap' ? <RoadmapView catalog={catalog} completed={completed} itemData={profile?.itemData || {}} now={clock} onOpenTopic={openTopic} />
+        /> : activeView === 'daily' ? <DailyPlanView catalog={catalog} completed={completed} itemData={profile?.itemData || {}} sessions={profile?.sessions || []} activeSession={profile?.activeSession} clock={clock} settings={planSettings} onSettings={updatePlan} onToggle={toggleItem} onOpenTopic={openTopic} onOpenView={openFeature} onStartSession={startSession} onFinishSession={finishSession}/>
+        : activeView === 'roadmap' ? <RoadmapView catalog={catalog} completed={completed} itemData={profile?.itemData || {}} now={clock} onOpenTopic={openTopic} />
         : activeView === 'practice' ? <PracticeView catalog={catalog} itemData={profile?.itemData || {}} completed={completed} onSaveAnswer={savePracticeAnswer} />
         : activeView === 'coding' ? <CodingPracticeView catalog={catalog} itemData={profile?.itemData || {}} onSaveCoding={saveCodingWork} />
         : activeView === 'mock' ? <MockInterviewView catalog={catalog} interview={profile?.activeInterview} history={profile?.mockHistory || []} now={clock} onStart={startInterview} onUpdate={updateInterview} onFinish={finishInterview} />
@@ -698,6 +699,7 @@ function LearningApp({ catalog, onLogout }) {
         : activeView === 'lld' ? <LLDStudio drafts={profile?.lldDrafts || {}} onChange={(drafts) => updateProfileData('lldDrafts',drafts)} />
         : activeView === 'insights' ? <InsightsView catalog={catalog} itemData={profile?.itemData || {}} completed={completed} sessions={profile?.sessions || []} mockHistory={profile?.mockHistory || []} reviewItems={reviewItems} personalNotes={profile?.notes || []} />
         : activeView === 'backup' ? <BackupView profile={profile} onImport={importProfile} /> : <Dashboard
+          planBanner={<DailyPlanBanner catalog={catalog} settings={planSettings} completed={completed} onOpen={() => openFeature('daily')}/>}
           catalog={catalog}
           profile={profile}
           stats={allStats}
@@ -862,7 +864,7 @@ function TodayCard({ stats, nextItem, reviewItems, weakItems, onContinue, onRevi
   </section>;
 }
 
-function Dashboard({ catalog, profile, stats, completedSections, activeTopics, nextItem, onOpen, onContinue, completed, reviewItems, sessions, activeSession, clock, todayMinutes, totalMinutes, studyStreak, preferences, reminderMessage, onUpdatePreferences, onSetReminder, onStartSession, onFinishSession, onReviewItem, onOpenFlashcards, weakItems }) {
+function Dashboard({ planBanner, catalog, profile, stats, completedSections, activeTopics, nextItem, onOpen, onContinue, completed, reviewItems, sessions, activeSession, clock, todayMinutes, totalMinutes, studyStreak, preferences, reminderMessage, onUpdatePreferences, onSetReminder, onStartSession, onFinishSession, onReviewItem, onOpenFlashcards, weakItems }) {
   const elapsed = activeSession ? Math.floor((clock - activeSession) / 1000) : 0;
   const recentSessions = [...sessions].slice(-5).reverse();
   return <div className="page-content dashboard-page">
@@ -876,6 +878,8 @@ function Dashboard({ catalog, profile, stats, completedSections, activeTopics, n
         <span>{stats.done ? 'Continue learning' : 'Start learning'}</span><Icon name="arrow" size={17}/>
       </button>
     </section>
+
+    {planBanner}
 
     <TodayCard stats={stats} nextItem={nextItem} reviewItems={reviewItems} weakItems={weakItems} onContinue={onContinue} onReviewItem={onReviewItem}/>
 
@@ -945,7 +949,8 @@ function Dashboard({ catalog, profile, stats, completedSections, activeTopics, n
 }
 
 function SectionView({ section, catalog, completed, onToggle, itemData, onUpdateItem, onOpenPrerequisite, expandedTopicId, setExpandedTopicId, search, setSearch, filter, setFilter, searchRef, onBack }) {
-  const [openItem, setOpenItem] = useState(null);
+  // Explicit open/closed choice per item; items with saved study data start open.
+  const [toolsOpen, setToolsOpen] = useState({});
   const stats = getStats(section, completed);
   const query = search.trim().toLowerCase();
   const filteredTopics = section.topics.map((topic) => {
@@ -1010,14 +1015,14 @@ function SectionView({ section, catalog, completed, onToggle, itemData, onUpdate
             {topic.items.length > 0 ? topic.visibleItems.map((item) => {
               const details = itemData[item.id] || {};
               const isDue = details.reviewAt && details.reviewAt <= Date.now();
-              const showTools = openItem === item.id || !!(details.confidence || details.reviewAt || details.note);
+              const showTools = toolsOpen[item.id] ?? !!(details.confidence || details.reviewAt || details.note);
               return <div className={`learning-item-wrap ${completed.has(item.id) ? 'learning-item-wrap--done' : ''}`} key={item.id}>
                 <label className={`learning-item ${completed.has(item.id) ? 'learning-item--done' : ''}`}>
                   <input type="checkbox" checked={completed.has(item.id)} onChange={() => onToggle(item.id)}/><span className="custom-check"><Icon name="check" size={13}/></span>
                   <span className="learning-item-text">{item.text}</span><span className={`item-kind item-kind--${item.kind.toLowerCase()}`}>{item.kind}</span>
                 </label>
                 {(() => { const est = estimateItem(item); const status = itemStatus(completed.has(item.id), details); return <div className="item-meta"><span className={`item-level item-level--${est.level.toLowerCase()}`}>{est.level}</span><span>~{est.minutes} min</span><span className={`item-status item-status--${status.toLowerCase().replace(' ', '-')}`}>{status}</span>{details.touchedAt && <span>Reviewed {agoLabel(details.touchedAt)}</span>}</div>; })()}
-                <button type="button" className="item-tools-toggle" aria-expanded={showTools} aria-label={`Study tools for ${item.text}`} onClick={() => setOpenItem(showTools ? null : item.id)}>{showTools ? '–' : '⋯'}</button>
+                <button type="button" className="item-tools-toggle" aria-expanded={showTools} aria-label={`Study tools for ${item.text}`} onClick={() => setToolsOpen((current) => ({ ...current, [item.id]: !showTools }))}>{showTools ? '–' : '⋯'}</button>
                 {showTools && <div className="item-learning-tools"><div className="item-tags"><span className="item-tag">{cleanHeading(topic.title)}</span><span className="item-tag">{section.title}</span>{learningNote?.resources?.[0] && <a className="item-tag item-tag--link" href={learningNote.resources[0][1]} target="_blank" rel="noreferrer">{learningNote.resources[0][0]} ↗</a>}</div>
                   <label className="confidence-control"><span>Confidence</span><select aria-label={`Confidence for ${item.text}`} value={details.confidence || ''} onChange={(event) => onUpdateItem(item.id, { confidence: event.target.value })}><option value="">Rate confidence</option><option value="learning">Learning</option><option value="practicing">Practicing</option><option value="confident">Confident</option></select></label>
                   <button className={`review-toggle ${details.reviewAt ? 'review-toggle--active' : ''}`} onClick={() => onUpdateItem(item.id, { reviewAt: details.reviewAt ? null : Date.now() + 3 * 24 * 60 * 60 * 1000 })}>{details.reviewAt ? (isDue ? 'Review due · clear' : 'Review scheduled · clear') : 'Need review · in 3 days'}</button>

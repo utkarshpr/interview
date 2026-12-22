@@ -1,0 +1,167 @@
+import { useEffect, useMemo, useState } from 'react';
+import { ArrowRight, CalendarPlus, Check, ChevronLeft, ChevronRight, Flame, Moon, RotateCcw, Sunrise, Timer } from 'lucide-react';
+import { BLOCK_MINUTES, DEFAULT_END, addDays, buildPlan, calendarFile, dayKey, daysBetween, routines, toDate } from './data/studyPlan.js';
+import './daily.css';
+
+const label = (key, options = { weekday: 'long', day: 'numeric', month: 'long' }) => toDate(key).toLocaleDateString('en-GB', options);
+
+export function defaultPlanSettings(completed) {
+  const today = dayKey();
+  return { startDate: today, endDate: daysBetween(today, DEFAULT_END) >= 30 ? DEFAULT_END : addDays(today, 120), morningTime: '06:00', nightTime: '21:00', doneBefore: [...completed], checks: {} };
+}
+
+// Progress of one block on one day: curriculum items plus the fixed routine tasks.
+export function blockProgress(day, slot, completed, checks) {
+  const fixed = routines(day)[slot];
+  const total = day[slot].length + fixed.length;
+  const done = day[slot].filter((item) => completed.has(item.id)).length + fixed.filter(([key]) => checks[`${day.date}:${slot}:${key}`]).length;
+  return { total, done, percent: total ? Math.round(done / total * 100) : 0 };
+}
+
+export function usePlan(catalog, settings) {
+  return useMemo(() => buildPlan(catalog, settings), [catalog, settings.startDate, settings.endDate, settings.doneBefore]);
+}
+
+function studyStreak(sessions, itemData, completed, checks) {
+  const days = new Set(sessions.map((session) => session.date));
+  completed.forEach((id) => { if (itemData[id]?.touchedAt) days.add(dayKey(new Date(itemData[id].touchedAt))); });
+  Object.entries(checks).forEach(([key, on]) => { if (on) days.add(key.slice(0, 10)); });
+  let cursor = days.has(dayKey()) ? dayKey() : addDays(dayKey(), -1);
+  let count = 0;
+  while (days.has(cursor)) { count += 1; cursor = addDays(cursor, -1); }
+  return count;
+}
+
+function Block({ day, slot, time, completed, checks, onToggle, onCheck, onOpenTopic, onOpenView, session, clock, onStart, onFinish }) {
+  const fixed = routines(day)[slot];
+  const progress = blockProgress(day, slot, completed, checks);
+  const groups = [...day[slot].reduce((map, item) => map.set(item.topicId, [...(map.get(item.topicId) || []), item]), new Map()).values()];
+  const minutes = day[slot].reduce((sum, item) => sum + item.minutes, 0) + fixed.reduce((sum, task) => sum + task[2], 0);
+  const elapsed = session ? Math.floor((clock - session) / 1000) : 0;
+  const Mark = slot === 'morning' ? Sunrise : Moon;
+  return <section className={`plan-block plan-block--${slot}${progress.percent === 100 ? ' is-done' : ''}`}>
+    <header>
+      <span className="plan-block-icon"><Mark size={20}/></span>
+      <div><h2>{slot === 'morning' ? 'Morning · Learn' : 'Night · Practise'}</h2><p>{time} · 2 hours · about {minutes} min planned</p></div>
+      <strong>{progress.done}/{progress.total}</strong>
+    </header>
+    <div className="plan-bar"><i style={{ width: `${progress.percent}%` }}/></div>
+    <ul className="plan-tasks">
+      {fixed.map(([key, text, taskMinutes, view]) => {
+        const id = `${day.date}:${slot}:${key}`;
+        return <li key={id} className={checks[id] ? 'is-ticked' : ''}>
+          <label><input type="checkbox" checked={!!checks[id]} onChange={() => onCheck(id)}/><span>{text}</span></label>
+          <small>{taskMinutes} min</small>
+          {view && <button type="button" onClick={() => onOpenView(view)} aria-label={`Open tool for: ${text}`}><ArrowRight size={14}/></button>}
+        </li>;
+      })}
+    </ul>
+    {groups.map((items) => <details key={items[0].topicId} className="plan-topic" open={groups.length <= 3 || items.some((item) => !completed.has(item.id)) && items === groups.find((group) => group.some((item) => !completed.has(item.id)))}>
+      <summary><span>{items[0].topic.replace(/^\d+(\.\d+)*[.)]?\s*/, '')}</span><small>{items.filter((item) => completed.has(item.id)).length}/{items.length}</small></summary>
+      <ul className="plan-tasks">{items.map((item) => <li key={item.id} className={completed.has(item.id) ? 'is-ticked' : ''}>
+        <label><input type="checkbox" checked={completed.has(item.id)} onChange={() => onToggle(item.id)}/><span>{item.text}</span></label>
+        <small>{item.minutes} min</small>
+      </li>)}</ul>
+      <button type="button" className="plan-link" onClick={() => onOpenTopic(items[0].sectionId, items[0].topicId)}>Open study notes <ArrowRight size={13}/></button>
+    </details>)}
+    <button type="button" className="plan-timer" onClick={session ? onFinish : onStart}>
+      <Timer size={15}/>{session ? `Stop timer · ${Math.floor(elapsed / 60)}:${String(elapsed % 60).padStart(2, '0')}` : 'Start study timer'}
+    </button>
+  </section>;
+}
+
+export function DailyPlanView({ catalog, completed, itemData, sessions, activeSession, clock, settings, onSettings, onToggle, onOpenTopic, onOpenView, onStartSession, onFinishSession }) {
+  const plan = usePlan(catalog, settings);
+  const today = dayKey();
+  const clamp = (key) => key < settings.startDate ? settings.startDate : key > plan.days.at(-1).date ? plan.days.at(-1).date : key;
+  const [selected, setSelected] = useState(() => clamp(today));
+  useEffect(() => { setSelected((current) => clamp(current)); }, [settings.startDate, settings.endDate]);
+  const checks = settings.checks || {};
+  const index = Math.max(0, plan.days.findIndex((day) => day.date === selected));
+  const day = plan.days[index];
+  const weekStart = Math.floor(index / 7) * 7;
+  const overdue = plan.days.filter((entry) => entry.date < today).flatMap((entry) => [...entry.morning, ...entry.night]).filter((item) => !completed.has(item.id));
+  const morning = blockProgress(day, 'morning', completed, checks);
+  const night = blockProgress(day, 'night', completed, checks);
+  const percent = Math.round((morning.done + night.done) / Math.max(1, morning.total + night.total) * 100);
+  const streak = studyStreak(sessions, itemData, completed, checks);
+  const planned = plan.days.flatMap((entry) => [...entry.morning, ...entry.night]);
+  const overall = planned.length ? Math.round(planned.filter((item) => completed.has(item.id)).length / planned.length * 100) : 0;
+  const onCheck = (id) => onSettings({ checks: { ...checks, [id]: !checks[id] } });
+  const replan = () => { if (window.confirm('Spread all unfinished items evenly from today to your target date?')) { onSettings({ startDate: today, doneBefore: [...completed] }); setSelected(today); } };
+  const download = () => {
+    const url = URL.createObjectURL(new Blob([calendarFile(settings)], { type: 'text/calendar' }));
+    const link = document.createElement('a'); link.href = url; link.download = 'backend-atlas-study-plan.ics'; link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  const block = { day, completed, checks, onToggle, onCheck, onOpenTopic, onOpenView, session: activeSession, clock, onStart: onStartSession, onFinish: onFinishSession };
+
+  return <div className="page-content plan-page">
+    <header className="plan-hero">
+      <div>
+        <span className="plan-eyebrow">Day {day.number} of {plan.days.length} · {routines(day).title}</span>
+        <h1>{selected === today ? 'Today' : label(selected)}</h1>
+        <p>{percent === 100 ? 'Both blocks done. Great work, rest well.' : percent >= 50 ? 'More than halfway. Finish strong.' : percent > 0 ? 'Good start. Keep going, one tick at a time.' : `${label(selected)} · start with the first box.`}</p>
+      </div>
+      <div className="plan-ring" style={{ '--p': `${percent * 3.6}deg` }} role="img" aria-label={`${percent}% of this day done`}><span>{percent}%</span></div>
+    </header>
+
+    <div className="plan-stats">
+      <div><strong>{Math.max(0, daysBetween(today, settings.endDate))}</strong><span>days to {label(settings.endDate, { day: 'numeric', month: 'short' })}</span></div>
+      <div><strong><Flame size={18}/>{streak}</strong><span>day streak</span></div>
+      <div><strong>{overall}%</strong><span>of plan complete</span></div>
+      <div className={overdue.length ? 'is-warning' : ''}><strong>{overdue.length}</strong><span>to catch up</span></div>
+    </div>
+
+    <nav className="plan-week" aria-label="Choose a day">
+      <button type="button" onClick={() => setSelected(clamp(addDays(selected, -7)))} aria-label="Previous week"><ChevronLeft size={16}/></button>
+      {plan.days.slice(weekStart, weekStart + 7).map((entry) => {
+        const a = blockProgress(entry, 'morning', completed, checks), b = blockProgress(entry, 'night', completed, checks);
+        const full = a.percent === 100 && b.percent === 100;
+        return <button type="button" key={entry.date} className={`plan-day${entry.date === selected ? ' is-selected' : ''}${entry.date === today ? ' is-today' : ''}${full ? ' is-full' : ''}`} aria-pressed={entry.date === selected} onClick={() => setSelected(entry.date)}>
+          <small>{label(entry.date, { weekday: 'short' })}</small><b>{toDate(entry.date).getDate()}</b>
+          <span>{full ? <Check size={12}/> : a.done + b.done ? '•' : ''}</span>
+        </button>;
+      })}
+      <button type="button" onClick={() => setSelected(clamp(addDays(selected, 7)))} aria-label="Next week"><ChevronRight size={16}/></button>
+    </nav>
+
+    <div className="plan-blocks">
+      <Block {...block} slot="morning" time={settings.morningTime}/>
+      <Block {...block} slot="night" time={settings.nightTime}/>
+    </div>
+
+    {overdue.length > 0 && <details className="plan-panel">
+      <summary>Catch up · {overdue.length} items from earlier days</summary>
+      <ul className="plan-tasks">{overdue.slice(0, 15).map((item) => <li key={item.id}><label><input type="checkbox" checked={false} onChange={() => onToggle(item.id)}/><span>{item.text}</span></label><small>{item.minutes} min</small></li>)}</ul>
+      {overdue.length > 15 && <p>Showing the oldest 15. Fell far behind? Re-plan to spread the rest over the remaining days.</p>}
+      <button type="button" className="plan-link" onClick={replan}><RotateCcw size={13}/> Re-plan from today</button>
+    </details>}
+
+    <details className="plan-panel">
+      <summary>Timetable settings</summary>
+      <div className="plan-settings">
+        <label>Morning starts<input type="time" value={settings.morningTime} onChange={(event) => event.target.value && onSettings({ morningTime: event.target.value })}/></label>
+        <label>Night starts<input type="time" value={settings.nightTime} onChange={(event) => event.target.value && onSettings({ nightTime: event.target.value })}/></label>
+        <label>Ready by<input type="date" min={addDays(settings.startDate, 30)} value={settings.endDate} onChange={(event) => event.target.value >= addDays(settings.startDate, 30) && onSettings({ endDate: event.target.value })}/></label>
+      </div>
+      <p>Each learning day needs about {plan.morningLoad} min in the morning and {plan.nightLoad} min at night, out of {BLOCK_MINUTES}. {Math.max(plan.morningLoad, plan.nightLoad) > 110 ? 'That is a tight pace, so Sundays are your buffer.' : 'You have some breathing room.'} Sundays are for revision and the last two weeks are mock interviews.</p>
+      <div className="plan-actions">
+        <button type="button" className="plan-link" onClick={download}><CalendarPlus size={14}/> Add both blocks to my calendar (.ics)</button>
+        <button type="button" className="plan-link" onClick={replan}><RotateCcw size={13}/> Re-plan from today</button>
+      </div>
+    </details>
+  </div>;
+}
+
+export function DailyPlanBanner({ catalog, settings, completed, onOpen }) {
+  const plan = usePlan(catalog, settings);
+  const day = plan.days.find((entry) => entry.date === dayKey());
+  if (!day) return null;
+  const a = blockProgress(day, 'morning', completed, settings.checks || {}), b = blockProgress(day, 'night', completed, settings.checks || {});
+  return <button type="button" className="plan-banner" onClick={onOpen}>
+    <span><small>Day {day.number} of {plan.days.length}</small><strong>Open today’s timetable</strong></span>
+    <span><Sunrise size={15}/> {a.done}/{a.total}</span><span><Moon size={15}/> {b.done}/{b.total}</span>
+    <ArrowRight size={17}/>
+  </button>;
+}

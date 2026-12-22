@@ -1,0 +1,22 @@
+.note-backdrop { position:fixed; inset:0; z-index:200; display:grid; place-items:center; padding:20px; background:rgba(4,8,14,.66); }
+.note-modal { display:flex; flex-direction:column; gap:12px; width:min(760px,100%); height:min(640px,100%); padding:18px; border:1px solid var(--ui-border); border-radius:18px; background:var(--ui-surface); color:var(--ui-text); box-shadow:0 30px 80px rgba(0,0,0,.4); }
+.note-modal header { display:flex; align-items:flex-start; gap:12px; }
+.note-modal h2 { flex:1; margin:0; font-size:16px; line-height:1.4; color:var(--ui-text); }
+.note-modal button { border:1px solid var(--ui-border); border-radius:9px; background:transparent; color:var(--ui-text); cursor:pointer; }
+.note-modal header button { display:grid; place-items:center; width:34px; height:34px; flex:0 0 34px; }
+.note-tabs { display:flex; gap:6px; }
+.note-tabs button { padding:6px 14px; font-size:13px; }
+.note-tabs button[aria-pressed="true"] { background:var(--ui-raised); border-color:#5cbf8a; }
+.note-modal textarea,.note-preview { flex:1; min-height:0; width:100%; padding:14px 16px; border:1px solid var(--ui-border); border-radius:12px; background:var(--ui-raised); color:var(--ui-text); font-size:14px; line-height:1.65; overflow:auto; }
+.note-modal textarea { resize:none; font-family:inherit; }
+.note-preview h3 { margin:14px 0 6px; font-size:15px; color:var(--ui-text); }
+.note-preview h3[data-level="1"],.note-preview h3[data-level="2"] { font-size:18px; }
+.note-preview > :first-child { margin-top:0; }
+.note-preview p { margin:6px 0; overflow-wrap:anywhere; }
+.note-preview ul,.note-preview ol { margin:6px 0; padding-left:22px; }
+.note-preview code { padding:1px 5px; border-radius:5px; background:var(--ui-surface); font-size:13px; }
+.note-preview pre { overflow:auto; padding:12px; border-radius:10px; background:var(--ui-surface); font-size:13px; }
+.note-modal footer { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.note-modal footer small { color:var(--ui-muted); }
+.note-modal footer button { padding:8px 22px; background:#3f9f6e; border-color:#3f9f6e; color:#fff; font-weight:600; }
+@media (max-width:640px) { .note-backdrop { padding:0; } .note-modal { height:100%; border-radius:0; } .note-modal textarea { font-size:16px; } }

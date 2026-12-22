@@ -13,6 +13,8 @@ Open the local URL printed by Vite. `npm run dev` starts the app and the local G
 
 ## Learning tools
 
+- **Daily timetable**: a 2-hour morning (learn) and 2-hour night (practise) plan up to 30 April 2027, with Sunday revision, a final two-week mock-interview sprint, catch-up list, streak, and a calendar (.ics) export.
+
 - Track curriculum completion, confidence, topic notes, and review reminders.
 - Follow a curated 24-week roadmap with prerequisite links.
 - Record study sessions, goals, streaks, and in-app browser reminders.
