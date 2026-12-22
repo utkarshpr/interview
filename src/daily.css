@@ -43,6 +43,7 @@
 .plan-topic summary,.plan-panel summary { padding:9px 0; color:var(--ui-text); font-size:13px; font-weight:600; cursor:pointer; }
 .plan-topic summary small { margin-left:8px; color:var(--ui-muted); }
 .plan-link { display:inline-flex; align-items:center; gap:6px; margin-top:6px; padding:6px 0; border:0; background:transparent; color:#4ea87c; font-size:12.5px; cursor:pointer; }
+.plan-sheet { margin-left:18px; text-decoration:none; }
 .plan-timer { display:flex; align-items:center; justify-content:center; gap:8px; min-height:42px; border:1px solid var(--ui-border); border-radius:11px; background:var(--ui-raised); color:var(--ui-text); cursor:pointer; }
 .plan-panel { padding:6px 16px 10px; }
 .plan-settings { display:flex; flex-wrap:wrap; gap:14px; margin-bottom:10px; }

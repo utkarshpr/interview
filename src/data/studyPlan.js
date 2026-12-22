@@ -18,6 +18,10 @@ export function itemMinutes(item) {
   return /differen|compare|\bvs\b|why|how|when/i.test(text) ? 5 : 3;
 }
 
+// The step order of Striver's A2Z DSA sheet, using the app's `a2z-a2z-*` topics.
+const DSA_ORDER = ['beginner-problems', 'maths', 'hashing', 'sorting', 'arrays', 'binary-search', 'strings', 'linked-lists', 'recursion-and-backtracking', 'bit-manipulation', 'stack-and-queue', 'sliding-window-and-two-pointers', 'heaps', 'greedy-algorithms', 'binary-trees', 'binary-search-trees', 'graphs', 'dynamic-programming', 'tries', 'advanced-string-algorithms'];
+const dsaStep = (entry) => DSA_ORDER.indexOf(entry.topicId.replace('a2z-a2z-', ''));
+
 // Roadmap topics first (in week order), then everything the roadmap does not mention.
 function orderedTopics(catalog) {
   const seen = new Set();
@@ -45,11 +49,14 @@ export function buildPlan(catalog, { startDate, endDate, doneBefore = [] }) {
   const skip = new Set(doneBefore);
   const theory = [], coding = [], build = [];
   orderedTopics(catalog).forEach(({ section, topic }) => topic.items.forEach((item) => {
-    if (skip.has(item.id)) return;
+    // The DSA sheet replaces the older "... interview problems" lists in the timetable.
+    if (skip.has(item.id) || topic.id.startsWith('problem-bank-')) return;
     const entry = { id: item.id, text: item.text, kind: item.kind, minutes: itemMinutes(item), sectionId: section.id, topicId: topic.id, topic: topic.title };
     if (item.kind !== 'Exercise') theory.push(entry);
-    else (/^(a2z-|problem-bank-)/.test(topic.id) ? coding : build).push(entry);
+    else (topic.id.startsWith('a2z-') ? coding : build).push(entry);
   }));
+
+  coding.sort((a, b) => dsaStep(a) - dsaStep(b));
 
   const totalDays = Math.max(14, daysBetween(startDate, endDate) + 1);
   const revisionDays = Math.min(14, Math.floor(totalDays / 5));

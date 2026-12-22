@@ -3,6 +3,7 @@ import { ArrowRight, CalendarPlus, Check, ChevronLeft, ChevronRight, Flame, Moon
 import { BLOCK_MINUTES, DEFAULT_END, addDays, buildPlan, calendarFile, dayKey, daysBetween, routines, toDate } from './data/studyPlan.js';
 import './daily.css';
 
+const STRIVER_SHEET = 'https://takeuforward.org/prep-hub/strivers-a2z-dsa-sheet';
 const label = (key, options = { weekday: 'long', day: 'numeric', month: 'long' }) => toDate(key).toLocaleDateString('en-GB', options);
 
 export function defaultPlanSettings(completed) {
@@ -57,12 +58,13 @@ function Block({ day, slot, time, completed, checks, onToggle, onCheck, onOpenTo
       })}
     </ul>
     {groups.map((items) => <details key={items[0].topicId} className="plan-topic" open={groups.length <= 3 || items.some((item) => !completed.has(item.id)) && items === groups.find((group) => group.some((item) => !completed.has(item.id)))}>
-      <summary><span>{items[0].topic.replace(/^\d+(\.\d+)*[.)]?\s*/, '')}</span><small>{items.filter((item) => completed.has(item.id)).length}/{items.length}</small></summary>
+      <summary><span>{items[0].topic.replace(/^A2Z · /, 'DSA · ').replace(/^\d+(\.\d+)*[.)]?\s*/, '')}</span><small>{items.filter((item) => completed.has(item.id)).length}/{items.length}</small></summary>
       <ul className="plan-tasks">{items.map((item) => <li key={item.id} className={completed.has(item.id) ? 'is-ticked' : ''}>
         <label><input type="checkbox" checked={completed.has(item.id)} onChange={() => onToggle(item.id)}/><span>{item.text}</span></label>
         <small>{item.minutes} min</small>
       </li>)}</ul>
       <button type="button" className="plan-link" onClick={() => onOpenTopic(items[0].sectionId, items[0].topicId)}>Open study notes <ArrowRight size={13}/></button>
+      {items[0].topicId.startsWith('a2z-') && <a className="plan-link plan-sheet" href={STRIVER_SHEET} target="_blank" rel="noreferrer">Striver A2Z sheet ↗</a>}
     </details>)}
     <button type="button" className="plan-timer" onClick={session ? onFinish : onStart}>
       <Timer size={15}/>{session ? `Stop timer · ${Math.floor(elapsed / 60)}:${String(elapsed % 60).padStart(2, '0')}` : 'Start study timer'}
