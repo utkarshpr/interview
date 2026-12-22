@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowRight, CalendarPlus, Check, ChevronLeft, ChevronRight, Flame, Moon, RotateCcw, Sunrise, Timer } from 'lucide-react';
-import { BLOCK_MINUTES, DEFAULT_END, addDays, buildPlan, calendarFile, dayKey, daysBetween, routines, toDate } from './data/studyPlan.js';
+import { ArrowRight, CalendarPlus, Check, ChevronLeft, ChevronRight, Flame, Moon, Palmtree, Pause, RotateCcw, Sunrise, Timer } from 'lucide-react';
+import { BLOCK_MINUTES, DEFAULT_END, addDays, buildPlan, calendarFile, dayKey, daysBetween, onBreak, routines, toDate } from './data/studyPlan.js';
 import './daily.css';
 
 const STRIVER_SHEET = 'https://takeuforward.org/prep-hub/strivers-a2z-dsa-sheet';
@@ -20,16 +20,17 @@ export function blockProgress(day, slot, completed, checks) {
 }
 
 export function usePlan(catalog, settings) {
-  return useMemo(() => buildPlan(catalog, settings), [catalog, settings.startDate, settings.endDate, settings.doneBefore]);
+  return useMemo(() => buildPlan(catalog, settings), [catalog, settings.startDate, settings.endDate, settings.doneBefore, settings.breaks]);
 }
 
-function studyStreak(sessions, itemData, completed, checks) {
+function studyStreak(sessions, itemData, completed, checks, breaks) {
   const days = new Set(sessions.map((session) => session.date));
   completed.forEach((id) => { if (itemData[id]?.touchedAt) days.add(dayKey(new Date(itemData[id].touchedAt))); });
   Object.entries(checks).forEach(([key, on]) => { if (on) days.add(key.slice(0, 10)); });
+  // Holidays neither add to the streak nor break it.
   let cursor = days.has(dayKey()) ? dayKey() : addDays(dayKey(), -1);
   let count = 0;
-  while (days.has(cursor)) { count += 1; cursor = addDays(cursor, -1); }
+  while (days.has(cursor) || onBreak(breaks, cursor)) { if (days.has(cursor)) count += 1; cursor = addDays(cursor, -1); }
   return count;
 }
 
@@ -72,6 +73,42 @@ function Block({ day, slot, time, completed, checks, onToggle, onCheck, onOpenTo
   </section>;
 }
 
+const shortDate = (key) => label(key, { day: 'numeric', month: 'short' });
+
+function HolidayPanel({ settings, finish, onSettings }) {
+  const today = dayKey();
+  const [from, setFrom] = useState(today);
+  const [to, setTo] = useState(today);
+  const breaks = settings.breaks || [];
+  const current = breaks.filter((range) => range.to >= today);
+  const valid = from >= settings.startDate && to >= from && daysBetween(from, to) < 180;
+  const add = () => {
+    // Overlapping or touching holidays are merged so no date is listed twice.
+    const merged = [...breaks, { from, to }].sort((a, b) => a.from.localeCompare(b.from)).reduce((list, range) => {
+      const last = list.at(-1);
+      if (last && range.from <= addDays(last.to, 1)) last.to = range.to > last.to ? range.to : last.to;
+      else list.push({ ...range });
+      return list;
+    }, []);
+    onSettings({ breaks: merged });
+  };
+  // Ending early keeps the days already taken and drops the rest.
+  const end = (range) => onSettings({ breaks: breaks.flatMap((entry) => entry !== range ? [entry] : range.from < today ? [{ from: range.from, to: addDays(today, -1) }] : []) });
+  return <details className="plan-panel">
+    <summary><Palmtree size={14}/> Going on holiday? Pause the plan</summary>
+    <p>No tasks are planned on holiday dates. Your work moves back by the same days, and your streak is kept. Finish date now: {shortDate(finish)}.</p>
+    <div className="plan-settings">
+      <label>First day off<input type="date" min={settings.startDate} value={from} onChange={(event) => { setFrom(event.target.value); if (event.target.value > to) setTo(event.target.value); }}/></label>
+      <label>Last day off<input type="date" min={from} value={to} onChange={(event) => setTo(event.target.value)}/></label>
+      <button type="button" className="plan-pause" disabled={!valid} onClick={add}><Pause size={14}/> Pause these days</button>
+    </div>
+    {current.map((range) => <div className="plan-break" key={range.from}>
+      <span>{shortDate(range.from)} to {shortDate(range.to)}</span>
+      <button type="button" className="plan-link" onClick={() => end(range)}>{range.from <= today ? 'I’m back, resume today' : 'Cancel'}</button>
+    </div>)}
+  </details>;
+}
+
 export function DailyPlanView({ catalog, completed, itemData, sessions, activeSession, clock, settings, onSettings, onToggle, onOpenTopic, onOpenView, onStartSession, onFinishSession }) {
   const plan = usePlan(catalog, settings);
   const today = dayKey();
@@ -86,13 +123,14 @@ export function DailyPlanView({ catalog, completed, itemData, sessions, activeSe
   const morning = blockProgress(day, 'morning', completed, checks);
   const night = blockProgress(day, 'night', completed, checks);
   const percent = Math.round((morning.done + night.done) / Math.max(1, morning.total + night.total) * 100);
-  const streak = studyStreak(sessions, itemData, completed, checks);
+  const streak = studyStreak(sessions, itemData, completed, checks, settings.breaks);
   const planned = plan.days.flatMap((entry) => [...entry.morning, ...entry.night]);
   const overall = planned.length ? Math.round(planned.filter((item) => completed.has(item.id)).length / planned.length * 100) : 0;
   const onCheck = (id) => onSettings({ checks: { ...checks, [id]: !checks[id] } });
-  const replan = () => { if (window.confirm('Spread all unfinished items evenly from today to your target date?')) { onSettings({ startDate: today, doneBefore: [...completed] }); setSelected(today); } };
+  const replan = () => { if (window.confirm('Spread all unfinished items evenly from today to your target date?')) { const daysOff = plan.days.filter((entry) => entry.date >= today && entry.type === 'off').length;
+      onSettings({ startDate: today, endDate: addDays(plan.endDate, -daysOff), doneBefore: [...completed] }); setSelected(today); } };
   const download = () => {
-    const url = URL.createObjectURL(new Blob([calendarFile(settings)], { type: 'text/calendar' }));
+    const url = URL.createObjectURL(new Blob([calendarFile({ ...settings, endDate: plan.endDate })], { type: 'text/calendar' }));
     const link = document.createElement('a'); link.href = url; link.download = 'backend-atlas-study-plan.ics'; link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
@@ -101,15 +139,15 @@ export function DailyPlanView({ catalog, completed, itemData, sessions, activeSe
   return <div className="page-content plan-page">
     <header className="plan-hero">
       <div>
-        <span className="plan-eyebrow">Day {day.number} of {plan.days.length} · {routines(day).title}</span>
+        <span className="plan-eyebrow">{day.type === 'off' ? 'Plan paused' : `Day ${day.number} of ${plan.studyDays} · ${routines(day).title}`}</span>
         <h1>{selected === today ? 'Today' : label(selected)}</h1>
-        <p>{percent === 100 ? 'Both blocks done. Great work, rest well.' : percent >= 50 ? 'More than halfway. Finish strong.' : percent > 0 ? 'Good start. Keep going, one tick at a time.' : `${label(selected)} · start with the first box.`}</p>
+        <p>{day.type === 'off' ? 'Holiday. Nothing is planned, so enjoy the break.' : percent === 100 ? 'Both blocks done. Great work, rest well.' : percent >= 50 ? 'More than halfway. Finish strong.' : percent > 0 ? 'Good start. Keep going, one tick at a time.' : `${label(selected)} · start with the first box.`}</p>
       </div>
       <div className="plan-ring" style={{ '--p': `${percent * 3.6}deg` }} role="img" aria-label={`${percent}% of this day done`}><span>{percent}%</span></div>
     </header>
 
     <div className="plan-stats">
-      <div><strong>{Math.max(0, daysBetween(today, settings.endDate))}</strong><span>days to {label(settings.endDate, { day: 'numeric', month: 'short' })}</span></div>
+      <div><strong>{Math.max(0, daysBetween(today, plan.endDate))}</strong><span>days to {shortDate(plan.endDate)}</span></div>
       <div><strong><Flame size={18}/>{streak}</strong><span>day streak</span></div>
       <div><strong>{overall}%</strong><span>of plan complete</span></div>
       <div className={overdue.length ? 'is-warning' : ''}><strong>{overdue.length}</strong><span>to catch up</span></div>
@@ -122,16 +160,18 @@ export function DailyPlanView({ catalog, completed, itemData, sessions, activeSe
         const full = a.percent === 100 && b.percent === 100;
         return <button type="button" key={entry.date} className={`plan-day${entry.date === selected ? ' is-selected' : ''}${entry.date === today ? ' is-today' : ''}${full ? ' is-full' : ''}`} aria-pressed={entry.date === selected} onClick={() => setSelected(entry.date)}>
           <small>{label(entry.date, { weekday: 'short' })}</small><b>{toDate(entry.date).getDate()}</b>
-          <span>{full ? <Check size={12}/> : a.done + b.done ? '•' : ''}</span>
+          <span>{entry.type === 'off' ? <Palmtree size={12}/> : full ? <Check size={12}/> : a.done + b.done ? '•' : ''}</span>
         </button>;
       })}
       <button type="button" onClick={() => setSelected(clamp(addDays(selected, 7)))} aria-label="Next week"><ChevronRight size={16}/></button>
     </nav>
 
-    <div className="plan-blocks">
+    {day.type !== 'off' && <div className="plan-blocks">
       <Block {...block} slot="morning" time={settings.morningTime}/>
       <Block {...block} slot="night" time={settings.nightTime}/>
-    </div>
+    </div>}
+
+    <HolidayPanel settings={settings} finish={plan.endDate} onSettings={onSettings}/>
 
     {overdue.length > 0 && <details className="plan-panel">
       <summary>Catch up · {overdue.length} items from earlier days</summary>
@@ -145,7 +185,7 @@ export function DailyPlanView({ catalog, completed, itemData, sessions, activeSe
       <div className="plan-settings">
         <label>Morning starts<input type="time" value={settings.morningTime} onChange={(event) => event.target.value && onSettings({ morningTime: event.target.value })}/></label>
         <label>Night starts<input type="time" value={settings.nightTime} onChange={(event) => event.target.value && onSettings({ nightTime: event.target.value })}/></label>
-        <label>Ready by<input type="date" min={addDays(settings.startDate, 30)} value={settings.endDate} onChange={(event) => event.target.value >= addDays(settings.startDate, 30) && onSettings({ endDate: event.target.value })}/></label>
+        <label>Target (before holidays)<input type="date" min={addDays(settings.startDate, 30)} value={settings.endDate} onChange={(event) => event.target.value >= addDays(settings.startDate, 30) && onSettings({ endDate: event.target.value })}/></label>
       </div>
       <p>Each learning day needs about {plan.morningLoad} min in the morning and {plan.nightLoad} min at night, out of {BLOCK_MINUTES}. {Math.max(plan.morningLoad, plan.nightLoad) > 110 ? 'That is a tight pace, so Sundays are your buffer.' : 'You have some breathing room.'} Sundays are for revision and the last two weeks are mock interviews.</p>
       <div className="plan-actions">
@@ -160,9 +200,10 @@ export function DailyPlanBanner({ catalog, settings, completed, onOpen }) {
   const plan = usePlan(catalog, settings);
   const day = plan.days.find((entry) => entry.date === dayKey());
   if (!day) return null;
+  if (day.type === 'off') return <button type="button" className="plan-banner" onClick={onOpen}><span><small>Plan paused</small><strong>You are on holiday</strong></span><Palmtree size={17}/></button>;
   const a = blockProgress(day, 'morning', completed, settings.checks || {}), b = blockProgress(day, 'night', completed, settings.checks || {});
   return <button type="button" className="plan-banner" onClick={onOpen}>
-    <span><small>Day {day.number} of {plan.days.length}</small><strong>Open today’s timetable</strong></span>
+    <span><small>Day {day.number} of {plan.studyDays}</small><strong>Open today’s timetable</strong></span>
     <span><Sunrise size={15}/> {a.done}/{a.total}</span><span><Moon size={15}/> {b.done}/{b.total}</span>
     <ArrowRight size={17}/>
   </button>;

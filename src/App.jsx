@@ -6,6 +6,7 @@ import { resolveTopicContent } from './data/topicContent.js';
 import { HLDWhiteboard, LLDStudio } from './DesignViews.jsx';
 import { DailyPlanBanner, DailyPlanView, defaultPlanSettings } from './DailyPlan.jsx';
 import { ItemNote } from './NoteModal.jsx';
+import { onBreak } from './data/studyPlan.js';
 import { supabase, supabaseConfigured, adminEmail } from './supabase.js';
 import { biometricEnabled, verifyBiometric, enableBiometric, disableBiometric, useBiometric } from './biometric.js';
 import { AnimatePresence, LazyMotion, MotionConfig, domAnimation, m as motion } from 'framer-motion';
@@ -422,7 +423,7 @@ function LearningApp({ catalog, onLogout }) {
 
   useEffect(() => {
     const prefs = profile?.preferences || {};
-    if (!prefs.reminderEnabled || !('Notification' in window) || Notification.permission !== 'granted' || prefs.lastReminderDay === todayKey) return;
+    if (!prefs.reminderEnabled || onBreak(prefs.plan?.breaks, todayKey) || !('Notification' in window) || Notification.permission !== 'granted' || prefs.lastReminderDay === todayKey) return;
     const timeNow = new Date();
     const currentTime = `${String(timeNow.getHours()).padStart(2,'0')}:${String(timeNow.getMinutes()).padStart(2,'0')}`;
     const target = Number(prefs.dailyGoalMinutes) || 90;
@@ -430,7 +431,7 @@ function LearningApp({ catalog, onLogout }) {
       new Notification('Backend Atlas study reminder', { body:`You have studied ${todayMinutes} of your ${target} minute goal today.` });
       setStore((current) => ({ ...current, profiles:current.profiles.map((entry) => entry.id === current.activeProfileId ? { ...entry, preferences:{ ...(entry.preferences || {}), lastReminderDay:todayKey } } : entry) }));
     }
-  }, [clock, profile?.preferences?.reminderEnabled, profile?.preferences?.reminderTime, profile?.preferences?.dailyGoalMinutes, todayMinutes, todayKey]);
+  }, [clock, profile?.preferences?.plan?.breaks, profile?.preferences?.reminderEnabled, profile?.preferences?.reminderTime, profile?.preferences?.dailyGoalMinutes, todayMinutes, todayKey]);
 
   const savedPlan = profile?.preferences?.plan;
   const planSettings = useMemo(() => savedPlan || defaultPlanSettings(completed), [savedPlan, profile?.id]);

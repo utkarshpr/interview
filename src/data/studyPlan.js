@@ -10,6 +10,9 @@ export const toDate = (key) => { const [y, m, d] = key.split('-').map(Number); r
 export const addDays = (key, count) => { const date = toDate(key); date.setDate(date.getDate() + count); return dayKey(date); };
 export const daysBetween = (from, to) => Math.round((toDate(to) - toDate(from)) / 86400000);
 
+// Holidays are {from, to} date keys, both inclusive.
+export const onBreak = (breaks, date) => (breaks || []).some((range) => date >= range.from && date <= range.to);
+
 export function itemMinutes(item) {
   if (item.kind === 'Exercise') return 20;
   if (item.kind === 'Concept') return 3;
@@ -45,7 +48,7 @@ function slice(queue, days) {
   return out;
 }
 
-export function buildPlan(catalog, { startDate, endDate, doneBefore = [] }) {
+export function buildPlan(catalog, { startDate, endDate, doneBefore = [], breaks = [] }) {
   const skip = new Set(doneBefore);
   const theory = [], coding = [], build = [];
   orderedTopics(catalog).forEach(({ section, topic }) => topic.items.forEach((item) => {
@@ -58,24 +61,36 @@ export function buildPlan(catalog, { startDate, endDate, doneBefore = [] }) {
 
   coding.sort((a, b) => dsaStep(a) - dsaStep(b));
 
-  const totalDays = Math.max(14, daysBetween(startDate, endDate) + 1);
-  const revisionDays = Math.min(14, Math.floor(totalDays / 5));
-  const days = Array.from({ length: totalDays }, (_, index) => {
-    const date = addDays(startDate, index);
-    const type = index >= totalDays - revisionDays ? 'final' : toDate(date).getDay() === 0 ? 'weekly' : 'learn';
-    return { date, number: index + 1, type, morning: [], night: [] };
-  });
+  // Size the plan as if there were no holidays, then skip over holiday dates. A holiday therefore
+  // moves later work back without changing which items belong to which study day.
+  const span = Math.max(14, daysBetween(startDate, endDate) + 1);
+  const revisionDays = Math.min(14, Math.floor(span / 5));
+  let learnTarget = 0;
+  for (let index = 0; index < span - revisionDays; index += 1) if (toDate(addDays(startDate, index)).getDay() !== 0) learnTarget += 1;
+
+  const days = [];
+  let studied = 0, learned = 0;
+  for (let date = startDate; learned < learnTarget || studied < span; date = addDays(date, 1)) {
+    let type = 'off';
+    if (!onBreak(breaks, date)) {
+      studied += 1;
+      type = learned >= learnTarget ? 'final' : toDate(date).getDay() === 0 ? 'weekly' : 'learn';
+      if (type === 'learn') learned += 1;
+    }
+    days.push({ date, number: studied, type, morning: [], night: [] });
+  }
   const learning = days.filter((day) => day.type === 'learn');
   const morning = slice(theory, learning.length);
   const codingSlices = slice(coding, learning.length);
   const buildSlices = slice(build, learning.length);
   learning.forEach((day, index) => { day.morning = morning[index]; day.night = [...codingSlices[index], ...buildSlices[index]]; });
   const average = (queues) => Math.round(queues.reduce((sum, entry) => sum + entry.minutes, 0) / Math.max(1, learning.length));
-  return { days, learningDays: learning.length, morningLoad: average(theory), nightLoad: average([...coding, ...build]) };
+  return { days, studyDays: studied, endDate: days.at(-1).date, learningDays: learning.length, morningLoad: average(theory), nightLoad: average([...coding, ...build]) };
 }
 
 // Fixed activities that are not curriculum items. `view` links to the matching tool in the app.
 export function routines(day) {
+  if (day.type === 'off') return { title: 'Holiday', morning: [], night: [] };
   if (day.type === 'weekly') return {
     title: 'Weekly revision day',
     morning: [['review', 'Revise everything you found hard this week', 60, 'flashcards'], ['catchup', 'Finish anything left over in Catch up', 45], ['notes', 'Write one page of notes from memory', 15, 'notes']],
@@ -94,9 +109,11 @@ export function routines(day) {
 }
 
 // A calendar file with the two daily study blocks, so a phone can do the reminding.
-export function calendarFile({ startDate, endDate, morningTime, nightTime }) {
+export function calendarFile({ startDate, endDate, morningTime, nightTime, breaks = [] }) {
   const stamp = (date, time) => `${date.replaceAll('-', '')}T${time.replace(':', '')}00`;
   const until = `${endDate.replaceAll('-', '')}T235959`;
-  const event = (name, time, uid) => ['BEGIN:VEVENT', `UID:${uid}@backend-atlas`, `DTSTAMP:${stamp(startDate, '00:00')}`, `DTSTART:${stamp(startDate, time)}`, 'DURATION:PT2H', `RRULE:FREQ=DAILY;UNTIL=${until}`, `SUMMARY:${name}`, 'BEGIN:VALARM', 'TRIGGER:-PT10M', 'ACTION:DISPLAY', `DESCRIPTION:${name} starts in 10 minutes`, 'END:VALARM', 'END:VEVENT'];
+  const skipped = [];
+  for (let date = startDate; date <= endDate; date = addDays(date, 1)) if (onBreak(breaks, date)) skipped.push(date);
+  const event = (name, time, uid) => ['BEGIN:VEVENT', `UID:${uid}@backend-atlas`, `DTSTAMP:${stamp(startDate, '00:00')}`, `DTSTART:${stamp(startDate, time)}`, 'DURATION:PT2H', `RRULE:FREQ=DAILY;UNTIL=${until}`, ...(skipped.length ? [`EXDATE:${skipped.map((date) => stamp(date, time)).join(',')}`] : []), `SUMMARY:${name}`, 'BEGIN:VALARM', 'TRIGGER:-PT10M', 'ACTION:DISPLAY', `DESCRIPTION:${name} starts in 10 minutes`, 'END:VALARM', 'END:VEVENT'];
   return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Backend Atlas//Study plan//EN', ...event('Backend Atlas: morning learning', morningTime, 'morning'), ...event('Backend Atlas: night practice', nightTime, 'night'), 'END:VCALENDAR'].join('\r\n');
 }
