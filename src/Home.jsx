@@ -20,7 +20,7 @@ function TodoRow({ todo, today, onToggle, onRemove }) {
   </li>;
 }
 
-export function HomeView({ name, catalog, completed, itemData, sessions, activeSession, clock, settings, todos, events, reviewCount, onTodos, onEvents, onOpenView, onStartSession, onFinishSession }) {
+export function HomeView({ name, catalog, completed, itemData, sessions, activeSession, clock, settings, todos, events, reviewCount, onToggle, onSettings, onTodos, onEvents, onOpenView, onStartSession, onFinishSession }) {
   const plan = usePlan(catalog, settings);
   const today = dayKey(new Date(clock));
   const [month, setMonth] = useState(() => today.slice(0, 7));
@@ -56,9 +56,14 @@ export function HomeView({ name, catalog, completed, itemData, sessions, activeS
   const upcoming = windows.find((window) => window.start > minuteNow && unfinished(window.slot));
   const missed = windows.find((window) => window.start <= minuteNow && unfinished(window.slot));
   const focus = current || upcoming || missed;
-  const nextTask = (slot) => todayPlan[slot].find((item) => !completed.has(item.id))?.text
-    || routines(todayPlan)[slot].find(([key]) => !checks[`${today}:${slot}:${key}`])?.[1];
   const nowTitle = holiday ? 'You are on holiday' : !todayPlan ? 'Your plan has not started for today' : !focus ? 'All done for today' : current ? `Now: ${focus.title}` : upcoming ? `Next at ${clockLabel(focus.start)}: ${focus.title}` : `Still open: ${focus.title}`;
+
+  // The next few unticked tasks of the block in focus, so they can be ticked from Home.
+  const queue = !focus || holiday ? [] : [
+    ...routines(todayPlan)[focus.slot].filter(([key]) => !checks[`${today}:${focus.slot}:${key}`]).map(([key, text, minutes]) => ({ id: `${today}:${focus.slot}:${key}`, text, minutes, routine: true })),
+    ...todayPlan[focus.slot].filter((item) => !completed.has(item.id)),
+  ];
+  const tick = (task) => task.routine ? onSettings({ checks: { ...checks, [task.id]: true } }) : onToggle(task.id);
 
   const eventsOn = (date) => events.filter((event) => event.date === date);
   const timeline = [
@@ -103,10 +108,14 @@ export function HomeView({ name, catalog, completed, itemData, sessions, activeS
     <section className="home-card home-now">
       <div>
         <h2>{nowTitle}</h2>
-        <p>{focus && !holiday ? nextTask(focus.slot) : holiday ? 'Nothing is planned. Enjoy the break.' : 'Add a to-do or look ahead on the calendar.'}</p>
+        <p>{queue.length ? `${queue.length} ${queue.length === 1 ? 'task' : 'tasks'} left in this block` : holiday ? 'Nothing is planned. Enjoy the break.' : 'Add a to-do or look ahead on the calendar.'}</p>
       </div>
       {!holiday && <button type="button" className="home-primary" onClick={activeSession ? onFinishSession : onStartSession}><Timer size={16}/>{activeSession ? <>Stop · <Elapsed since={activeSession}/></> : 'Start timer'}</button>}
       <button type="button" className="home-ghost" onClick={() => onOpenView('daily')}>Open timetable <ArrowRight size={14}/></button>
+      {queue.length > 0 && <ul className="home-todos home-queue">{queue.slice(0, 4).map((task) => <li key={task.id}>
+        <label><input type="checkbox" checked={false} onChange={() => tick(task)}/><span>{task.text}</span></label>
+        <small>{task.minutes} min</small>
+      </li>)}</ul>}
     </section>
 
     <div className="home-columns">
@@ -131,6 +140,26 @@ export function HomeView({ name, catalog, completed, itemData, sessions, activeS
           </form>
           {myList.length ? <ul className="home-todos">{myList.map((todo) => <TodoRow key={todo.id} todo={todo} today={today} onToggle={toggleTodo} onRemove={removeTodo}/>)}</ul> : <p>No tasks yet for today.</p>}
           {later.length > 0 && <details><summary>Coming up ({later.length})</summary><ul className="home-todos">{later.map((todo) => <TodoRow key={todo.id} todo={todo} today={today} onToggle={toggleTodo} onRemove={removeTodo}/>)}</ul></details>}
+        </section>
+
+        <section className="home-card">
+          <h2>This week</h2>
+          <div className="home-week">{week.map((date) => {
+            const day = byDate.get(date), done = percentOf(day);
+            return <div key={date} className={date === today ? 'is-today' : ''} title={day?.type === 'off' ? 'Holiday' : `${done}% done`}>
+              <i><b style={{ height: `${done}%` }}/></i><small>{format(date, { weekday: 'short' })}</small>
+              <small>{day?.type === 'off' ? 'Off' : !day || date > today ? '–' : done === 100 ? 'Done' : date < today && !done ? 'Missed' : `${done}%`}</small>
+            </div>;
+          })}</div>
+        </section>
+
+        <section className="home-card">
+          <h2>Don’t forget</h2>
+          <ul className="home-reminders">
+            <li><button type="button" onClick={() => onOpenView('flashcards')}><span>Reviews due</span><strong>{reviewCount}</strong></button></li>
+            <li><button type="button" onClick={() => onOpenView('daily')}><span>Items to catch up</span><strong>{overdue}</strong></button></li>
+            <li><button type="button" onClick={() => onOpenView('calendar')}><span>Next interview</span><strong>{interview ? `${short(interview.date)} · ${interview.company || interview.title}` : 'None added'}</strong></button></li>
+          </ul>
         </section>
       </div>
 
@@ -167,26 +196,6 @@ export function HomeView({ name, catalog, completed, itemData, sessions, activeS
               <button type="submit" className="home-primary" aria-label="Add to this date"><Plus size={16}/></button>
             </form>
           </div>
-        </section>
-
-        <section className="home-card">
-          <h2>This week</h2>
-          <div className="home-week">{week.map((date) => {
-            const day = byDate.get(date), done = percentOf(day);
-            return <div key={date} className={date === today ? 'is-today' : ''} title={day?.type === 'off' ? 'Holiday' : `${done}% done`}>
-              <i><b style={{ height: `${done}%` }}/></i><small>{format(date, { weekday: 'short' })}</small>
-              <small>{day?.type === 'off' ? 'Off' : !day || date > today ? '–' : done === 100 ? 'Done' : date < today && !done ? 'Missed' : `${done}%`}</small>
-            </div>;
-          })}</div>
-        </section>
-
-        <section className="home-card">
-          <h2>Don’t forget</h2>
-          <ul className="home-reminders">
-            <li><button type="button" onClick={() => onOpenView('flashcards')}><span>Reviews due</span><strong>{reviewCount}</strong></button></li>
-            <li><button type="button" onClick={() => onOpenView('daily')}><span>Items to catch up</span><strong>{overdue}</strong></button></li>
-            <li><button type="button" onClick={() => onOpenView('calendar')}><span>Next interview</span><strong>{interview ? `${short(interview.date)} · ${interview.company || interview.title}` : 'None added'}</strong></button></li>
-          </ul>
         </section>
       </div>
     </div>

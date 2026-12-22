@@ -44,7 +44,7 @@
 .home-month button { display:grid; place-items:center; min-width:30px; min-height:30px; border:1px solid var(--ui-border); border-radius:8px; background:transparent; color:var(--ui-text); font-size:12px; cursor:pointer; }
 .home-grid { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:4px; }
 .home-grid em { color:var(--ui-muted); font-size:11px; font-style:normal; text-align:center; }
-.home-grid button { display:grid; place-items:center; align-content:center; height:42px; padding:0; border:1px solid transparent; border-radius:9px; background:transparent; color:var(--ui-text); font-size:12.5px; cursor:pointer; }
+.home-grid button { display:grid; place-items:center; align-content:center; height:36px; padding:0; border:1px solid transparent; border-radius:9px; background:transparent; color:var(--ui-text); font-size:12.5px; cursor:pointer; }
 .home-grid button.is-outside { opacity:.35; }
 .home-grid button.is-today { border-color:var(--ui-muted); }
 .home-grid button.is-selected { border-color:#5cbf8a; background:var(--ui-raised); }
@@ -69,5 +69,7 @@
 .home-week small { color:var(--ui-muted); font-size:10.5px; }
 .home-week .is-today small { color:var(--ui-text); font-weight:700; }
 .home-reminders button { display:flex; justify-content:space-between; gap:12px; width:100%; padding:9px 0; border:0; border-bottom:1px solid var(--ui-border); background:transparent; color:var(--ui-text); font-size:13px; text-align:left; cursor:pointer; }
+.home-queue { flex:1 0 100%; border-top:1px solid var(--ui-border); }
+.home-queue li:last-child { border-bottom:0; padding-bottom:0; }
 @media (max-width:1000px) { .home-columns { grid-template-columns:1fr; } }
 @media (max-width:560px) { .home-hero dl { width:100%; } .home-hero dl div { flex:1; min-width:0; } }

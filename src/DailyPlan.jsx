@@ -41,6 +41,7 @@ function Block({ day, slot, time, completed, checks, onToggle, onCheck, onOpenTo
   const groups = [...day[slot].reduce((map, item) => map.set(item.topicId, [...(map.get(item.topicId) || []), item]), new Map()).values()];
   const minutes = day[slot].reduce((sum, item) => sum + item.minutes, 0) + fixed.reduce((sum, task) => sum + task[2], 0);
   const Mark = slot === 'morning' ? Sunrise : Moon;
+  const nextGroup = groups.find((group) => group.some((item) => !completed.has(item.id)));
   return <section className={`plan-block plan-block--${slot}${progress.percent === 100 ? ' is-done' : ''}`}>
     <header>
       <span className="plan-block-icon"><Mark size={20}/></span>
@@ -58,7 +59,7 @@ function Block({ day, slot, time, completed, checks, onToggle, onCheck, onOpenTo
         </li>;
       })}
     </ul>
-    {groups.map((items) => <details key={items[0].topicId} className="plan-topic" open={groups.length <= 3 || items.some((item) => !completed.has(item.id)) && items === groups.find((group) => group.some((item) => !completed.has(item.id)))}>
+    {groups.map((items) => <details key={items[0].topicId} className="plan-topic" open={items === nextGroup}>
       <summary><span>{items[0].topic.replace(/^A2Z · /, 'DSA · ').replace(/^\d+(\.\d+)*[.)]?\s*/, '')}</span><small>{items.filter((item) => completed.has(item.id)).length}/{items.length}</small></summary>
       <ul className="plan-tasks">{items.map((item) => <li key={item.id} className={completed.has(item.id) ? 'is-ticked' : ''}>
         <label><input type="checkbox" checked={completed.has(item.id)} onChange={() => onToggle(item.id)}/><span>{item.text}</span></label>
@@ -136,6 +137,11 @@ export function DailyPlanView({ catalog, completed, itemData, sessions, activeSe
   };
   const block = { day, completed, checks, onToggle, onCheck, onOpenTopic, onOpenView, session: activeSession, clock, onStart: onStartSession, onFinish: onFinishSession };
 
+  const upNext = day.type === 'off' ? null : ['morning', 'night'].flatMap((slot) => [
+    ...routines(day)[slot].filter(([key]) => !checks[`${day.date}:${slot}:${key}`]).map(([key, text, minutes]) => ({ id: `${day.date}:${slot}:${key}`, text, minutes, slot, routine: true })),
+    ...day[slot].filter((item) => !completed.has(item.id)).map((item) => ({ ...item, slot })),
+  ])[0];
+
   return <div className="page-content plan-page">
     <header className="plan-hero">
       <div>
@@ -151,6 +157,28 @@ export function DailyPlanView({ catalog, completed, itemData, sessions, activeSe
       <div><strong><Flame size={18}/>{streak}</strong><span>day streak</span></div>
       <div><strong>{overall}%</strong><span>of plan complete</span></div>
       <div className={overdue.length ? 'is-warning' : ''}><strong>{overdue.length}</strong><span>to catch up</span></div>
+    </div>
+
+    {upNext && <section className="plan-next">
+      <div><small>Up next · {upNext.slot === 'morning' ? 'Morning' : 'Night'} · {upNext.minutes} min</small><strong>{upNext.text}</strong>{upNext.topic && <span>{upNext.topic.replace(/^A2Z · /, 'DSA · ')}</span>}</div>
+      <button type="button" onClick={() => upNext.routine ? onCheck(upNext.id) : onToggle(upNext.id)}><Check size={16}/> Done</button>
+    </section>}
+
+    <div className="plan-tools">
+    <HolidayPanel settings={settings} finish={plan.endDate} onSettings={onSettings}/>
+    <details className="plan-panel">
+      <summary>Timetable settings</summary>
+      <div className="plan-settings">
+        <label>Morning starts<input type="time" value={settings.morningTime} onChange={(event) => event.target.value && onSettings({ morningTime: event.target.value })}/></label>
+        <label>Night starts<input type="time" value={settings.nightTime} onChange={(event) => event.target.value && onSettings({ nightTime: event.target.value })}/></label>
+        <label>Target (before holidays)<input type="date" min={addDays(settings.startDate, 30)} value={settings.endDate} onChange={(event) => event.target.value >= addDays(settings.startDate, 30) && onSettings({ endDate: event.target.value })}/></label>
+      </div>
+      <p>Each learning day needs about {plan.morningLoad} min in the morning and {plan.nightLoad} min at night, out of {BLOCK_MINUTES}. {Math.max(plan.morningLoad, plan.nightLoad) > 110 ? 'That is a tight pace, so Sundays are your buffer.' : 'You have some breathing room.'} Sundays are for revision and the last two weeks are mock interviews.</p>
+      <div className="plan-actions">
+        <button type="button" className="plan-link" onClick={download}><CalendarPlus size={14}/> Add both blocks to my calendar (.ics)</button>
+        <button type="button" className="plan-link" onClick={replan}><RotateCcw size={13}/> Re-plan from today</button>
+      </div>
+    </details>
     </div>
 
     <nav className="plan-week" aria-label="Choose a day">
@@ -171,7 +199,6 @@ export function DailyPlanView({ catalog, completed, itemData, sessions, activeSe
       <Block {...block} slot="night" time={settings.nightTime}/>
     </div>}
 
-    <HolidayPanel settings={settings} finish={plan.endDate} onSettings={onSettings}/>
 
     {overdue.length > 0 && <details className="plan-panel">
       <summary>Catch up · {overdue.length} items from earlier days</summary>
@@ -179,20 +206,6 @@ export function DailyPlanView({ catalog, completed, itemData, sessions, activeSe
       {overdue.length > 15 && <p>Showing the oldest 15. Fell far behind? Re-plan to spread the rest over the remaining days.</p>}
       <button type="button" className="plan-link" onClick={replan}><RotateCcw size={13}/> Re-plan from today</button>
     </details>}
-
-    <details className="plan-panel">
-      <summary>Timetable settings</summary>
-      <div className="plan-settings">
-        <label>Morning starts<input type="time" value={settings.morningTime} onChange={(event) => event.target.value && onSettings({ morningTime: event.target.value })}/></label>
-        <label>Night starts<input type="time" value={settings.nightTime} onChange={(event) => event.target.value && onSettings({ nightTime: event.target.value })}/></label>
-        <label>Target (before holidays)<input type="date" min={addDays(settings.startDate, 30)} value={settings.endDate} onChange={(event) => event.target.value >= addDays(settings.startDate, 30) && onSettings({ endDate: event.target.value })}/></label>
-      </div>
-      <p>Each learning day needs about {plan.morningLoad} min in the morning and {plan.nightLoad} min at night, out of {BLOCK_MINUTES}. {Math.max(plan.morningLoad, plan.nightLoad) > 110 ? 'That is a tight pace, so Sundays are your buffer.' : 'You have some breathing room.'} Sundays are for revision and the last two weeks are mock interviews.</p>
-      <div className="plan-actions">
-        <button type="button" className="plan-link" onClick={download}><CalendarPlus size={14}/> Add both blocks to my calendar (.ics)</button>
-        <button type="button" className="plan-link" onClick={replan}><RotateCcw size={13}/> Re-plan from today</button>
-      </div>
-    </details>
   </div>;
 }
 
