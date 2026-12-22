@@ -40,7 +40,7 @@ export function RoadmapView({ catalog, completed, itemData, now, onOpenTopic }) 
       <div><div className="eyebrow"><span className="eyebrow-mark"/> LEARNING SEQUENCE</div><h1>Your 24-week backend roadmap</h1><p>One suggested sequence through the topics already in your curriculum. Each week links to the original section, so progress stays in one place.</p></div>
       <div className="roadmap-overall"><strong>{percent}<small>%</small></strong><ProgressBar value={percent} muted/><span>{fmt.format(done)} of {fmt.format(total)} roadmap items complete</span></div>
     </section>
-    <div className="roadmap-note"><strong>Suggested pace</strong><span>Plan for about three hours a day, five days a week. Adjust the pace to fit your schedule; your completion tracking works across both roadmap and section views.</span></div>
+    <div className="roadmap-note"><strong>How this fits</strong><span>This is the order of topics. Your day-by-day plan, two hours morning and night, is in Timetable.</span></div>
     {recommended && <section className="adaptive-recommendation"><div><span className="eyebrow eyebrow--muted">YOUR NEXT STEP · WEEK {recommended.week}</span><h2>{cleanHeading(recommended.topic.title)}</h2><p>{recommendationReason}. {recommended.section.title}</p></div><button className="primary-button" onClick={()=>onOpenTopic(recommended.section.id,recommended.topic.id)}>Open topic <Icon name="arrow" size={15}/></button></section>}
     <div className="roadmap-phase-labels"><span>01–06 · Go foundations</span><span>07–12 · Data systems</span><span>13–19 · Infrastructure</span><span>20–24 · System design</span></div>
     <div className="roadmap-list">{weeks.map((week) => {

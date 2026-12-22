@@ -1,0 +1,33 @@
+/* Roadmap as a timeline */
+.app-shell[data-theme] .page-content .roadmap-list { position:relative; display:grid; gap:6px; padding-left:18px; }
+.app-shell[data-theme] .page-content .roadmap-list::before { content:''; position:absolute; top:8px; bottom:8px; left:4px; width:2px; background:var(--ui-border); }
+.app-shell[data-theme] .page-content .roadmap-week { position:relative; margin:0; overflow:visible; }
+.app-shell[data-theme] .page-content .roadmap-week::before { content:''; position:absolute; top:22px; left:-18px; width:10px; height:10px; border-radius:50%; background:var(--ui-border); }
+.app-shell[data-theme] .page-content .roadmap-week--current::before { background:var(--ui-accent); box-shadow:0 0 0 4px color-mix(in srgb,var(--ui-accent) 25%,transparent); }
+.app-shell[data-theme] .page-content .roadmap-phase-labels { display:none; }
+
+/* Whiteboard first, question bank underneath */
+.app-shell[data-theme] .page-content.feature-page:has(> .hld-bank) { display:flex; flex-direction:column; }
+.app-shell[data-theme] .page-content > .hld-bank { order:3; margin-top:12px; }
+.app-shell[data-theme] .page-content > .whiteboard-save-note { order:2; }
+
+/* LLD: one section at a time */
+.lld-tabs { display:flex; flex-wrap:wrap; gap:6px; margin:14px 0 8px; }
+.lld-tabs button { padding:7px 12px; border:1px solid var(--ui-border); border-radius:9px; background:transparent; color:var(--ui-muted); font-size:12.5px; cursor:pointer; }
+.lld-tabs button[aria-pressed="true"] { border-color:var(--ui-accent); color:var(--ui-text); background:color-mix(in srgb,var(--ui-accent) 12%,transparent); }
+.app-shell[data-theme] .page-content div.lld-editors { grid-template-columns:minmax(0,1fr); }
+.app-shell[data-theme] .page-content .lld-editors textarea { font-size:14px; line-height:1.6; }
+
+/* Calendar */
+.app-shell[data-theme] .page-content .calendar-day { min-height:46px; }
+.app-shell[data-theme] .page-content .calendar-day--study:not(.calendar-day--selected) { box-shadow:inset 0 -3px 0 color-mix(in srgb,var(--ui-accent) 55%,transparent); }
+.app-shell[data-theme] .page-content .calendar-day--off:not(.calendar-day--selected) { background:rgba(229,160,77,.22); }
+.calendar-study { width:100%; margin-bottom:10px; padding:10px 12px; border:1px solid var(--ui-border); border-radius:10px; background:var(--ui-raised); color:var(--ui-text); font-size:13px; text-align:left; cursor:pointer; }
+
+/* Notes written on curriculum items */
+.topic-notes { display:grid; gap:8px; margin-top:20px; }
+.topic-notes h2 { margin:0; color:var(--ui-text); }
+.topic-notes button { display:grid; gap:4px; padding:12px 14px; border:1px solid var(--ui-border); border-radius:12px; background:var(--ui-surface); color:var(--ui-text); text-align:left; cursor:pointer; }
+.topic-notes strong { font-size:13.5px; }
+.topic-notes span { display:-webkit-box; overflow:hidden; color:var(--ui-muted); font-size:12.5px; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
+.topic-notes small { color:var(--ui-soft); font-size:12px; }

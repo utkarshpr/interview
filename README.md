@@ -18,7 +18,7 @@ Open the local URL printed by Vite. `npm run dev` starts the app and the local G
 
 - Track curriculum completion, confidence, topic notes, and review reminders.
 - Follow a curated 24-week roadmap with prerequisite links.
-- Record study sessions, goals, streaks, and in-app browser reminders.
+- Record study sessions and streaks, with in-app browser reminders set from the Timetable.
 - Use topic explainers with examples and references across Go, SQL, Kafka, Redis, distributed systems, HLD, and LLD.
 - Draft answers and solutions. Go exercises compile and run locally (in a Docker sandbox if Docker is running, otherwise with your installed Go); SQL runs in a disposable SQLite Web Worker with a five-second limit. The coding library includes 86 A2Z-aligned prompts across 20 modules, plus 47 supplemental interview exercises. A2Z prompts include patterns, constraints, progressive hints, brute-force and optimized approaches, difficulty, and sample cases. The coding workspace links back to the [official Striver A2Z DSA sheet](https://takeuforward.org/prep-hub/strivers-a2z-dsa-sheet) for its full statements and materials.
 - Write, search, tag, and pin personal notes.

@@ -9,6 +9,7 @@ import './tools.css';
 import './calm.css';
 import './gradient.css';
 import './design.css';
+import './pages.css';
 
 // Serve Excalidraw's fonts from this origin so the whiteboard works offline and makes no CDN requests.
 window.EXCALIDRAW_ASSET_PATH = '/excalidraw-assets/';

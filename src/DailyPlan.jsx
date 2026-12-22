@@ -110,7 +110,7 @@ function HolidayPanel({ settings, finish, onSettings }) {
   </details>;
 }
 
-export function DailyPlanView({ catalog, completed, itemData, sessions, activeSession, clock, settings, onSettings, onToggle, onOpenTopic, onOpenView, onStartSession, onFinishSession }) {
+export function DailyPlanView({ catalog, completed, itemData, sessions, activeSession, clock, settings, reminder, onSettings, onToggle, onOpenTopic, onOpenView, onStartSession, onFinishSession }) {
   const plan = usePlan(catalog, settings);
   const today = dayKey();
   const clamp = (key) => key < settings.startDate ? settings.startDate : key > plan.days.at(-1).date ? plan.days.at(-1).date : key;
@@ -173,6 +173,11 @@ export function DailyPlanView({ catalog, completed, itemData, sessions, activeSe
         <label>Night starts<input type="time" value={settings.nightTime} onChange={(event) => event.target.value && onSettings({ nightTime: event.target.value })}/></label>
         <label>Target (before holidays)<input type="date" min={addDays(settings.startDate, 30)} value={settings.endDate} onChange={(event) => event.target.value >= addDays(settings.startDate, 30) && onSettings({ endDate: event.target.value })}/></label>
       </div>
+      <div className="plan-settings">
+        <label>Reminder time<input type="time" value={reminder.time} onChange={(event) => event.target.value && reminder.onTime(event.target.value)}/></label>
+        <button type="button" className="plan-pause" onClick={reminder.onToggle}>{reminder.enabled ? 'Turn reminder off' : 'Turn reminder on'}</button>
+      </div>
+      <p>Reminders appear only while the app is open. {reminder.message} For alerts when it is closed, use the calendar file below.</p>
       <p>Each learning day needs about {plan.morningLoad} min in the morning and {plan.nightLoad} min at night, out of {BLOCK_MINUTES}. {Math.max(plan.morningLoad, plan.nightLoad) > 110 ? 'That is a tight pace, so Sundays are your buffer.' : 'You have some breathing room.'} Sundays are for revision and the last two weeks are mock interviews.</p>
       <div className="plan-actions">
         <button type="button" className="plan-link" onClick={download}><CalendarPlus size={14}/> Add both blocks to my calendar (.ics)</button>
@@ -207,17 +212,4 @@ export function DailyPlanView({ catalog, completed, itemData, sessions, activeSe
       <button type="button" className="plan-link" onClick={replan}><RotateCcw size={13}/> Re-plan from today</button>
     </details>}
   </div>;
-}
-
-export function DailyPlanBanner({ catalog, settings, completed, onOpen }) {
-  const plan = usePlan(catalog, settings);
-  const day = plan.days.find((entry) => entry.date === dayKey());
-  if (!day) return null;
-  if (day.type === 'off') return <button type="button" className="plan-banner" onClick={onOpen}><span><small>Plan paused</small><strong>You are on holiday</strong></span><Palmtree size={17}/></button>;
-  const a = blockProgress(day, 'morning', completed, settings.checks || {}), b = blockProgress(day, 'night', completed, settings.checks || {});
-  return <button type="button" className="plan-banner" onClick={onOpen}>
-    <span><small>Day {day.number} of {plan.studyDays}</small><strong>Open today’s timetable</strong></span>
-    <span><Sunrise size={15}/> {a.done}/{a.total}</span><span><Moon size={15}/> {b.done}/{b.total}</span>
-    <ArrowRight size={17}/>
-  </button>;
 }

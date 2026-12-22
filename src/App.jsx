@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { roadmap } from './data/roadmap.js';
 import { BackupView, CalendarView, CloudSyncPanel, CodingPracticeView, FlashcardsView, DatabaseCheckView, InsightsView, MockInterviewView, NotesView, PracticeView } from './FeatureViews.jsx';
-import { DailyPlanBanner, DailyPlanView, defaultPlanSettings, usePlan } from './DailyPlan.jsx';
+import { DailyPlanView, defaultPlanSettings, usePlan } from './DailyPlan.jsx';
 import { onBreak } from './data/studyPlan.js';
 import { HomeView } from './Home.jsx';
 import { enableBiometric, disableBiometric, useBiometric } from './biometric.js';
@@ -211,7 +211,7 @@ function LearningApp({ catalog, onLogout }) {
     if (!prefs.reminderEnabled || onBreak(prefs.plan?.breaks, todayKey) || !('Notification' in window) || Notification.permission !== 'granted' || prefs.lastReminderDay === todayKey) return;
     const timeNow = new Date();
     const currentTime = `${String(timeNow.getHours()).padStart(2,'0')}:${String(timeNow.getMinutes()).padStart(2,'0')}`;
-    const target = Number(prefs.dailyGoalMinutes) || 90;
+    const target = 240;
     if (currentTime >= (prefs.reminderTime || '19:00') && todayMinutes < target) {
       new Notification('Backend Atlas study reminder', { body:`You have studied ${todayMinutes} of your ${target} minute goal today.` });
       setStore((current) => ({ ...current, profiles:current.profiles.map((entry) => entry.id === current.activeProfileId ? { ...entry, preferences:{ ...(entry.preferences || {}), lastReminderDay:todayKey } } : entry) }));
@@ -224,6 +224,8 @@ function LearningApp({ catalog, onLogout }) {
   const updatePlan = (patch) => updatePreferences({ plan: { ...planSettings, ...patch } });
   const plan = usePlan(catalog, planSettings);
   const todayPlan = plan.days.find((day) => day.date === localDay());
+  const studyDays = useMemo(() => new Map(plan.days.map((day) => [day.date, day.type])), [plan]);
+  const topicNotes = useMemo(() => activeView !== 'notes' ? [] : catalog.sections.flatMap((section) => section.topics.flatMap((topic) => topic.items.filter((item) => profile?.itemData?.[item.id]?.note?.trim()).map((item) => ({ id: item.id, text: item.text, note: profile.itemData[item.id].note, topic: topic.title, sectionId: section.id, topicId: topic.id })))), [activeView, catalog, profile?.itemData]);
   const todayIds = useMemo(() => new Set(todayPlan ? [...todayPlan.morning, ...todayPlan.night].map((item) => item.id) : []), [todayPlan]);
 
   function toggleItem(itemId) {
@@ -462,45 +464,27 @@ function LearningApp({ catalog, onLogout }) {
           searchRef={searchRef}
           onBack={openOverview}
         /> : activeView === 'home' ? <HomeView name={profile?.name === 'My learning plan' ? '' : profile?.name} catalog={catalog} completed={completed} itemData={profile?.itemData || {}} sessions={profile?.sessions || []} activeSession={profile?.activeSession} clock={clock} settings={planSettings} todos={profile?.todos || []} events={profile?.events || []} reviewCount={reviewItems.length} onToggle={toggleItem} onSettings={updatePlan} onTodos={(todos) => updateProfileData('todos',todos)} onEvents={(events) => updateProfileData('events',events)} onOpenView={openFeature} onStartSession={startSession} onFinishSession={finishSession}/>
-        : activeView === 'daily' ? <DailyPlanView catalog={catalog} completed={completed} itemData={profile?.itemData || {}} sessions={profile?.sessions || []} activeSession={profile?.activeSession} clock={clock} settings={planSettings} onSettings={updatePlan} onToggle={toggleItem} onOpenTopic={openTopic} onOpenView={openFeature} onStartSession={startSession} onFinishSession={finishSession}/>
+        : activeView === 'daily' ? <DailyPlanView catalog={catalog} completed={completed} itemData={profile?.itemData || {}} sessions={profile?.sessions || []} activeSession={profile?.activeSession} clock={clock} reminder={{ enabled: !!profile?.preferences?.reminderEnabled, time: profile?.preferences?.reminderTime || '19:00', message: reminderMessage, onToggle: () => setDailyReminder(!profile?.preferences?.reminderEnabled), onTime: (time) => updatePreferences({ reminderTime: time }) }} settings={planSettings} onSettings={updatePlan} onToggle={toggleItem} onOpenTopic={openTopic} onOpenView={openFeature} onStartSession={startSession} onFinishSession={finishSession}/>
         : activeView === 'roadmap' ? <RoadmapView catalog={catalog} completed={completed} itemData={profile?.itemData || {}} now={clock} onOpenTopic={openTopic} />
         : activeView === 'practice' ? <PracticeView todayIds={todayIds} catalog={catalog} itemData={profile?.itemData || {}} completed={completed} onSaveAnswer={savePracticeAnswer} />
         : activeView === 'coding' ? <CodingPracticeView catalog={catalog} itemData={profile?.itemData || {}} onSaveCoding={saveCodingWork} />
         : activeView === 'mock' ? <MockInterviewView catalog={catalog} interview={profile?.activeInterview} history={profile?.mockHistory || []} now={clock} onStart={startInterview} onUpdate={updateInterview} onFinish={finishInterview} />
-        : activeView === 'flashcards' ? <FlashcardsView catalog={catalog} itemData={profile?.itemData || {}} notes={profile?.notes || []} schedule={profile?.flashcardState || {}} onSchedule={(schedule) => updateProfileData('flashcardState',schedule)} customCards={profile?.flashcards || []} onCustomCards={(cards) => updateProfileData('flashcards',cards)} />
-        : activeView === 'notes' ? <NotesView notes={profile?.notes || []} onChange={(notes) => updateProfileData('notes',notes)} />
-        : activeView === 'calendar' ? <CalendarView events={profile?.events || []} onChange={(events) => updateProfileData('events',events)} />
+        : activeView === 'flashcards' ? <FlashcardsView onOpenView={openFeature} catalog={catalog} itemData={profile?.itemData || {}} notes={profile?.notes || []} schedule={profile?.flashcardState || {}} onSchedule={(schedule) => updateProfileData('flashcardState',schedule)} customCards={profile?.flashcards || []} onCustomCards={(cards) => updateProfileData('flashcards',cards)} />
+        : activeView === 'notes' ? <NotesView topicNotes={topicNotes} onOpenTopic={openTopic} notes={profile?.notes || []} onChange={(notes) => updateProfileData('notes',notes)} />
+        : activeView === 'calendar' ? <CalendarView studyDays={studyDays} onOpenTimetable={() => openFeature('daily')} events={profile?.events || []} onChange={(events) => updateProfileData('events',events)} />
         : activeView === 'dbcheck' ? <DatabaseCheckView />
         : activeView === 'hldboard' ? <HLDWhiteboard theme={isLight ? 'light' : 'dark'} boards={profile?.designBoards || []} onChange={(boards) => updateProfileData('designBoards',boards)} />
         : activeView === 'lld' ? <LLDStudio drafts={profile?.lldDrafts || {}} onChange={(drafts) => updateProfileData('lldDrafts',drafts)} />
-        : activeView === 'insights' ? <InsightsView catalog={catalog} itemData={profile?.itemData || {}} completed={completed} sessions={profile?.sessions || []} mockHistory={profile?.mockHistory || []} reviewItems={reviewItems} personalNotes={profile?.notes || []} />
+        : activeView === 'insights' ? <InsightsView onOpenView={openFeature} catalog={catalog} itemData={profile?.itemData || {}} completed={completed} sessions={profile?.sessions || []} mockHistory={profile?.mockHistory || []} reviewItems={reviewItems} personalNotes={profile?.notes || []} />
         : activeView === 'backup' ? <BackupView profile={profile} onImport={importProfile} /> : <Dashboard
-          planBanner={<DailyPlanBanner catalog={catalog} settings={planSettings} completed={completed} onOpen={() => openFeature('daily')}/>}
           catalog={catalog}
-          profile={profile}
           stats={allStats}
           completedSections={completedSections}
           activeTopics={activeTopics}
           nextItem={nextItem}
-          weakItems={weakItems}
           onOpen={openSection}
           onContinue={startNext}
           completed={completed}
-          reviewItems={reviewItems}
-          sessions={profile?.sessions || []}
-          activeSession={profile?.activeSession}
-          clock={clock}
-          todayMinutes={todayMinutes}
-          totalMinutes={totalMinutes}
-          studyStreak={studyStreak}
-          preferences={profile?.preferences || {}}
-          reminderMessage={reminderMessage}
-          onUpdatePreferences={updatePreferences}
-          onSetReminder={setDailyReminder}
-          onStartSession={startSession}
-          onFinishSession={finishSession}
-          onReviewItem={(item) => { openSection(item.section.id); setExpandedTopicId(item.topic.id); }}
-          onOpenFlashcards={() => openFeature('flashcards')}
         />}</Suspense></motion.div>
         <CloudSyncPanel store={store} onRestore={(cloudStore) => { if (cloudStore?.profiles?.length) setStore(cloudStore); }} visible={activeView === 'backup'} />
       </main>
