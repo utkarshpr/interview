@@ -1,0 +1,33 @@
+/* Section pages: one line per item until you open it. */
+.app-shell[data-theme] .page-content .learning-item-wrap { animation:none; }
+.app-shell[data-theme] .page-content .learning-item-wrap .item-kind { display:none; }
+.app-shell[data-theme] .page-content .learning-item-wrap .item-meta { margin-top:2px; }
+.app-shell[data-theme] .item-tools-toggle.has-data::after { content:''; position:absolute; top:4px; right:4px; width:6px; height:6px; border-radius:50%; background:var(--ui-accent); }
+.app-shell[data-theme] .item-tools-toggle.is-due::after { background:#e5a04d; }
+
+/* Coding */
+.app-shell[data-theme] .page-content div.coding-filters { display:grid; grid-template-columns:2fr 1fr 1fr 1fr auto; gap:8px; padding:0; border:0; background:none; }
+.app-shell[data-theme] .page-content div.coding-filters :is(input,select) { width:100%; min-width:0; min-height:38px; font-size:13px; }
+.app-shell[data-theme] .page-content .a2z-sheet-link { display:flex; flex-wrap:wrap; gap:4px 12px; margin:0 0 10px; padding:0; border:0; background:none; font-size:12.5px; }
+.code-editor { display:flex; height:440px; overflow:hidden; border:1px solid var(--ui-border); border-radius:12px; background:var(--ui-raised); resize:vertical; }
+.code-editor pre,.app-shell[data-theme] .page-content .code-editor textarea.coding-editor { margin:0; padding:12px 0; font:13px/21px ui-monospace,SFMono-Regular,Menlo,monospace; }
+.code-editor pre { flex:0 0 44px; overflow:hidden; padding-right:10px; padding-bottom:40px; border-right:1px solid var(--ui-border); color:var(--ui-soft); text-align:right; user-select:none; }
+.app-shell[data-theme] .page-content .code-editor textarea.coding-editor { flex:1; min-width:0; height:100%; min-height:0; padding-inline:12px; border:0; border-radius:0; background:transparent; color:var(--ui-text); resize:none; white-space:pre; tab-size:4; }
+
+/* Practice answers */
+.practice-scope { display:flex; gap:6px; margin-bottom:10px; }
+.practice-scope button { padding:7px 14px; border:1px solid var(--ui-border); border-radius:9px; background:transparent; color:var(--ui-muted); font-size:13px; cursor:pointer; }
+.practice-scope button[aria-pressed="true"] { border-color:var(--ui-accent); color:var(--ui-text); background:color-mix(in srgb,var(--ui-accent) 12%,transparent); }
+.app-shell[data-theme] .page-content #practice-answer { min-height:420px; font-size:14px; line-height:1.65; }
+
+@media (max-width:780px) {
+  .app-shell[data-theme] .page-content div.coding-filters { grid-template-columns:1fr 1fr; }
+  .app-shell[data-theme] .page-content div.coding-filters input { grid-column:1/-1; }
+  .app-shell[data-theme] .page-content :is(.coding-list,.practice-prompt-list) { max-height:230px; overflow:auto; }
+  .code-editor { height:340px; }
+  .app-shell[data-theme] .page-content .code-editor textarea.coding-editor { font-size:16px; }
+  .code-editor pre { font-size:16px; }
+  .app-shell[data-theme] .page-content #practice-answer { min-height:240px; font-size:16px; }
+}
+@media (min-width:781px) and (max-width:1280px) { .app-shell[data-theme] .page-content div.coding-filters { grid-template-columns:1fr 1fr 1fr; } .app-shell[data-theme] .page-content div.coding-filters input { grid-column:1/-1; } }
+@media (max-width:780px) { .app-shell[data-theme] .page-content .feature-header > p, .app-shell[data-theme] .page-content .a2z-sheet-link span { display:none; } }

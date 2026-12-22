@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { roadmap } from './data/roadmap.js';
 import { BackupView, CalendarView, CloudSyncPanel, CodingPracticeView, FlashcardsView, DatabaseCheckView, InsightsView, MockInterviewView, NotesView, PracticeView } from './FeatureViews.jsx';
-import { DailyPlanBanner, DailyPlanView, defaultPlanSettings } from './DailyPlan.jsx';
+import { DailyPlanBanner, DailyPlanView, defaultPlanSettings, usePlan } from './DailyPlan.jsx';
 import { onBreak } from './data/studyPlan.js';
 import { HomeView } from './Home.jsx';
 import { enableBiometric, disableBiometric, useBiometric } from './biometric.js';
@@ -222,6 +222,9 @@ function LearningApp({ catalog, onLogout }) {
   const planSettings = useMemo(() => savedPlan || defaultPlanSettings(completed), [savedPlan, profile?.id]);
   useEffect(() => { if (!savedPlan) updatePreferences({ plan: planSettings }); }, [savedPlan, profile?.id]);
   const updatePlan = (patch) => updatePreferences({ plan: { ...planSettings, ...patch } });
+  const plan = usePlan(catalog, planSettings);
+  const todayPlan = plan.days.find((day) => day.date === localDay());
+  const todayIds = useMemo(() => new Set(todayPlan ? [...todayPlan.morning, ...todayPlan.night].map((item) => item.id) : []), [todayPlan]);
 
   function toggleItem(itemId) {
     setStore((current) => {
@@ -461,7 +464,7 @@ function LearningApp({ catalog, onLogout }) {
         /> : activeView === 'home' ? <HomeView name={profile?.name === 'My learning plan' ? '' : profile?.name} catalog={catalog} completed={completed} itemData={profile?.itemData || {}} sessions={profile?.sessions || []} activeSession={profile?.activeSession} clock={clock} settings={planSettings} todos={profile?.todos || []} events={profile?.events || []} reviewCount={reviewItems.length} onToggle={toggleItem} onSettings={updatePlan} onTodos={(todos) => updateProfileData('todos',todos)} onEvents={(events) => updateProfileData('events',events)} onOpenView={openFeature} onStartSession={startSession} onFinishSession={finishSession}/>
         : activeView === 'daily' ? <DailyPlanView catalog={catalog} completed={completed} itemData={profile?.itemData || {}} sessions={profile?.sessions || []} activeSession={profile?.activeSession} clock={clock} settings={planSettings} onSettings={updatePlan} onToggle={toggleItem} onOpenTopic={openTopic} onOpenView={openFeature} onStartSession={startSession} onFinishSession={finishSession}/>
         : activeView === 'roadmap' ? <RoadmapView catalog={catalog} completed={completed} itemData={profile?.itemData || {}} now={clock} onOpenTopic={openTopic} />
-        : activeView === 'practice' ? <PracticeView catalog={catalog} itemData={profile?.itemData || {}} completed={completed} onSaveAnswer={savePracticeAnswer} />
+        : activeView === 'practice' ? <PracticeView todayIds={todayIds} catalog={catalog} itemData={profile?.itemData || {}} completed={completed} onSaveAnswer={savePracticeAnswer} />
         : activeView === 'coding' ? <CodingPracticeView catalog={catalog} itemData={profile?.itemData || {}} onSaveCoding={saveCodingWork} />
         : activeView === 'mock' ? <MockInterviewView catalog={catalog} interview={profile?.activeInterview} history={profile?.mockHistory || []} now={clock} onStart={startInterview} onUpdate={updateInterview} onFinish={finishInterview} />
         : activeView === 'flashcards' ? <FlashcardsView catalog={catalog} itemData={profile?.itemData || {}} notes={profile?.notes || []} schedule={profile?.flashcardState || {}} onSchedule={(schedule) => updateProfileData('flashcardState',schedule)} customCards={profile?.flashcards || []} onCustomCards={(cards) => updateProfileData('flashcards',cards)} />

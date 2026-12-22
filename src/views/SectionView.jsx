@@ -1,3 +1,4 @@
+import '../study.css';
 import { useState } from 'react';
 import { resolvePrerequisites } from '../data/prerequisites.js';
 import { resolveTopicContent } from '../data/topicContent.js';
@@ -101,15 +102,16 @@ export function SectionView({ section, catalog, completed, onToggle, itemData, o
             {topic.items.length > 0 ? topic.visibleItems.map((item) => {
               const details = itemData[item.id] || {};
               const isDue = details.reviewAt && details.reviewAt <= Date.now();
-              const showTools = toolsOpen[item.id] ?? !!(details.confidence || details.reviewAt || details.note);
+              const hasData = !!(details.confidence || details.reviewAt || details.note);
+              const showTools = !!toolsOpen[item.id];
               return <div className={`learning-item-wrap ${completed.has(item.id) ? 'learning-item-wrap--done' : ''}`} key={item.id}>
                 <label className={`learning-item ${completed.has(item.id) ? 'learning-item--done' : ''}`}>
                   <input type="checkbox" checked={completed.has(item.id)} onChange={() => onToggle(item.id)}/><span className="custom-check"><Icon name="check" size={13}/></span>
                   <span className="learning-item-text">{item.text}</span><span className={`item-kind item-kind--${item.kind.toLowerCase()}`}>{item.kind}</span>
                 </label>
-                {(() => { const est = estimateItem(item); const status = itemStatus(completed.has(item.id), details); return <div className="item-meta"><span className={`item-level item-level--${est.level.toLowerCase()}`}>{est.level}</span><span>~{est.minutes} min</span><span className={`item-status item-status--${status.toLowerCase().replace(' ', '-')}`}>{status}</span>{details.touchedAt && <span>Reviewed {agoLabel(details.touchedAt)}</span>}</div>; })()}
-                <button type="button" className="item-tools-toggle" aria-expanded={showTools} aria-label={`Study tools for ${item.text}`} onClick={() => setToolsOpen((current) => ({ ...current, [item.id]: !showTools }))}>{showTools ? '–' : '⋯'}</button>
-                {showTools && <div className="item-learning-tools"><div className="item-tags"><span className="item-tag">{cleanHeading(topic.title)}</span><span className="item-tag">{section.title}</span>{learningNote?.resources?.[0] && <a className="item-tag item-tag--link" href={learningNote.resources[0][1]} target="_blank" rel="noreferrer">{learningNote.resources[0][0]} ↗</a>}</div>
+                {showTools && (() => { const est = estimateItem(item); const status = itemStatus(completed.has(item.id), details); return <div className="item-meta"><span className={`item-level item-level--${est.level.toLowerCase()}`}>{est.level}</span><span>~{est.minutes} min</span><span className={`item-status item-status--${status.toLowerCase().replace(' ', '-')}`}>{status}</span>{details.touchedAt && <span>Reviewed {agoLabel(details.touchedAt)}</span>}</div>; })()}
+                <button type="button" className={`item-tools-toggle${hasData ? ' has-data' : ''}${isDue ? ' is-due' : ''}`} aria-expanded={showTools} aria-label={`Study tools for ${item.text}`} onClick={() => setToolsOpen((current) => ({ ...current, [item.id]: !showTools }))}>{showTools ? '–' : '⋯'}</button>
+                {showTools && <div className="item-learning-tools"><div className="item-tags"><span className="item-tag">{item.kind}</span><span className="item-tag">{cleanHeading(topic.title)}</span><span className="item-tag">{section.title}</span>{learningNote?.resources?.[0] && <a className="item-tag item-tag--link" href={learningNote.resources[0][1]} target="_blank" rel="noreferrer">{learningNote.resources[0][0]} ↗</a>}</div>
                   <label className="confidence-control"><span>Confidence</span><select aria-label={`Confidence for ${item.text}`} value={details.confidence || ''} onChange={(event) => onUpdateItem(item.id, { confidence: event.target.value })}><option value="">Rate confidence</option><option value="learning">Learning</option><option value="practicing">Practicing</option><option value="confident">Confident</option></select></label>
                   <button className={`review-toggle ${details.reviewAt ? 'review-toggle--active' : ''}`} onClick={() => onUpdateItem(item.id, { reviewAt: details.reviewAt ? null : Date.now() + 3 * 24 * 60 * 60 * 1000 })}>{details.reviewAt ? (isDue ? 'Review due · clear' : 'Review scheduled · clear') : 'Need review · in 3 days'}</button>
                   <ItemNote label={item.text} placeholder={answerOutline(item)} value={details.note || ''} onChange={(note) => onUpdateItem(item.id, { note })}/>
