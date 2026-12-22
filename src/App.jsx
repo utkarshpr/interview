@@ -19,11 +19,14 @@ const LLDStudio = lazy(() => import('./DesignViews.jsx').then((module) => ({ def
 const STORAGE_KEY = 'backend-atlas.progress.v1';
 
 const navGroups = [
-  { id:'practice', label:'Practice', items:[['practice','Practice answers',PencilLine],['coding','Coding practice',Code2],['mock','Mock interview',Mic2],['flashcards','Flashcards',Layers3]] },
-  { id:'design', label:'System design', items:[['hldboard','HLD whiteboard',Network],['lld','LLD practice',Repeat2]] },
-  { id:'track', label:'Track & plan', items:[['notes','Notes',StickyNote],['calendar','Calendar',CalendarDays],['insights','Insights',ChartNoAxesCombined]] },
-  { id:'data', label:'Data', items:[['dbcheck','Database status',Database],['backup','Backup & sync',Cloud]] },
+  { id:'today', label:'Today', items:[['home','Home',House],['daily','Timetable',CalendarCheck]] },
+  { id:'learn', label:'Learn', items:[['overview','Curriculum',LayoutDashboard],['roadmap','Roadmap',MapIcon]] },
+  { id:'practice', label:'Practise', items:[['practice','Practice answers',PencilLine],['coding','Coding',Code2],['mock','Mock interview',Mic2],['flashcards','Flashcards',Layers3]] },
+  { id:'design', label:'Design', items:[['hldboard','HLD whiteboard',Network],['lld','LLD practice',Repeat2]] },
+  { id:'track', label:'Progress', items:[['insights','Insights',ChartNoAxesCombined],['notes','Notes',StickyNote],['calendar','Calendar',CalendarDays]] },
+  { id:'data', label:'Settings', items:[['dbcheck','Database status',Database],['backup','Backup & sync',Cloud]] },
 ];
+const tabBar = [['home','Today',House],['overview','Learn',LayoutDashboard],['coding','Practise',Code2],['insights','Progress',ChartNoAxesCombined]];
 
 const filters = [
   { id:'none', name:'None' },
@@ -35,7 +38,7 @@ const filters = [
   { id:'mono', name:'Mono' },
 ];
 
-const NAV_GROUPS_KEY = 'backend-atlas.navgroups';
+const NAV_GROUPS_KEY = 'backend-atlas.navgroups.v2';
 
 const themes = [
   { id:'light', name:'Light', colors:['#f4f6f9','#2f7d5b'] },
@@ -95,7 +98,7 @@ function LearningApp({ catalog, onLogout }) {
   const bio = useBiometric();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [openGroups, setOpenGroups] = useState(() => {
-    try { return { practice:true, design:true, track:false, data:false, curriculum:true, ...JSON.parse(localStorage.getItem(NAV_GROUPS_KEY)) }; } catch { return { practice:true, design:true, track:false, data:false, curriculum:true }; }
+    try { return { today:true, learn:true, practice:true, design:false, track:false, data:false, ...JSON.parse(localStorage.getItem(NAV_GROUPS_KEY)) }; } catch { return { today:true, learn:true, practice:true, design:false, track:false, data:false }; }
   });
   const toggleGroup = (id) => setOpenGroups((current) => ({ ...current, [id]: !current[id] }));
   useEffect(() => { try { localStorage.setItem(NAV_GROUPS_KEY, JSON.stringify(openGroups)); } catch { /* ignore */ } }, [openGroups]);
@@ -325,12 +328,6 @@ function LearningApp({ catalog, onLogout }) {
     setProfileMenu(false);
   }
 
-  function openRoadmap() {
-    setActiveSectionId(null);
-    setActiveView('roadmap');
-    setProfileMenu(false);
-  }
-
   function openFeature(view) {
     setActiveSectionId(null);
     setActiveView(view);
@@ -389,20 +386,10 @@ function LearningApp({ catalog, onLogout }) {
           <span className="brand-mark"><span /><span /><span /><span /></span>
           <span className="brand-copy"><strong>Backend Atlas</strong><small>V2 · Senior engineer workspace</small></span>
         </button>
-        <div className="side-main">
-          <button className={`nav-link ${activeView === 'home' ? 'is-active' : ''}`} onClick={() => openFeature('home')}><House size={16}/><span>Home</span></button>
-          <button className={`nav-link ${activeView === 'daily' ? 'is-active' : ''}`} onClick={() => openFeature('daily')}><CalendarCheck size={16}/><span>Daily timetable</span></button>
-          <button className={`nav-link ${activeView === 'overview' ? 'is-active' : ''}`} onClick={openOverview}><LayoutDashboard size={16}/><span>Curriculum overview</span></button>
-          <button className={`nav-link roadmap-nav ${activeView === 'roadmap' ? 'is-active' : ''}`} onClick={openRoadmap}><MapIcon size={16}/><span>24-week roadmap</span></button>
-        </div>
         {navGroups.map((group) => <div className="nav-group" key={group.id}>
           <button className="nav-group-toggle" aria-expanded={!!openGroups[group.id]} onClick={() => toggleGroup(group.id)}><span>{group.label}</span><ChevronDown size={13} className={openGroups[group.id] ? '' : 'is-collapsed'}/></button>
           {openGroups[group.id] && <div className="nav-group-items">{group.items.map(([view, label, Mark]) => <button key={view} className={`nav-link feature-nav ${activeView === view ? 'is-active' : ''}`} onClick={() => openFeature(view)}><span className="feature-nav-mark"><Mark size={15}/></span><span>{label}</span></button>)}</div>}
-        </div>)}
-        <div className="nav-group nav-group--curriculum">
-          <button className="nav-group-toggle" aria-expanded={!!openGroups.curriculum} onClick={() => toggleGroup('curriculum')}><span>Curriculum</span><b>{catalog.sections.length}</b><ChevronDown size={13} className={openGroups.curriculum ? '' : 'is-collapsed'}/></button>
-        </div>
-        {openGroups.curriculum && <nav className="section-nav" aria-label="Curriculum sections">
+          {group.id === 'learn' && openGroups.learn && <nav className="section-nav" aria-label="Curriculum sections">
           {catalog.sections.map((section, index) => {
             const stats = getStats(section, completed);
             return <button key={section.id} className={`nav-link nav-link--section ${activeSectionId === section.id ? 'is-active' : ''}`} onClick={() => openSection(section.id)}>
@@ -411,7 +398,8 @@ function LearningApp({ catalog, onLogout }) {
               <span className="nav-mini-progress" aria-label={`${stats.percent}% complete`}><i style={{ '--progress': `${stats.percent * 3.6}deg` }} /></span>
             </button>;
           })}
-        </nav>}
+          </nav>}
+        </div>)}
         <div className="sidebar-bottom">
           <button className="profile-button" onClick={() => setProfileMenu((value) => !value)}>
             <span className="avatar">{(profile?.name || 'M').slice(0, 1).toUpperCase()}</span>
@@ -432,7 +420,7 @@ function LearningApp({ catalog, onLogout }) {
       <main className="main-area">
         <header className="topbar">
           <button className="nav-toggle" aria-label={navOpen ? 'Close navigation' : 'Open navigation'} aria-expanded={navOpen} aria-controls="app-sidebar" onClick={() => setNavOpen((value) => !value)}>{navOpen ? <X size={20}/> : <Menu size={20}/>}</button>
-          <div className="breadcrumbs"><span>Learning workspace</span><b>/</b><strong>{activeSection ? activeSection.title : ({ home:'Home', daily:'Daily timetable', roadmap:'24-week roadmap', practice:'Practice answers', coding:'Coding practice', mock:'Mock interview', flashcards:'Flashcards', notes:'Notes', calendar:'Interview & event calendar', dbcheck:'Database status', hldboard:'HLD whiteboard', lld:'LLD practice', insights:'Progress insights', backup:'Backup & sync' }[activeView] || 'Curriculum overview')}</strong></div>
+          <div className="breadcrumbs"><span>Learning workspace</span><b>/</b><strong>{activeSection ? activeSection.title : ({ home:'Home', daily:'Timetable', roadmap:'24-week roadmap', practice:'Practice answers', coding:'Coding practice', mock:'Mock interview', flashcards:'Flashcards', notes:'Notes', calendar:'Interview & event calendar', dbcheck:'Database status', hldboard:'HLD whiteboard', lld:'LLD practice', insights:'Progress insights', backup:'Backup & sync' }[activeView] || 'Curriculum overview')}</strong></div>
           <div className="top-actions">
             {installEvent && <button className="install-button" onClick={installApp} title="Install Backend Atlas as an app"><Download size={15}/><span>Install app</span></button>}
             <button className="mode-toggle" onClick={() => setPaletteOpen(true)} aria-label="Search everything" title="Search everything (⌘K)"><Icon name="search" size={16}/></button>
@@ -513,6 +501,11 @@ function LearningApp({ catalog, onLogout }) {
         />}</Suspense></motion.div>
         <CloudSyncPanel store={store} onRestore={(cloudStore) => { if (cloudStore?.profiles?.length) setStore(cloudStore); }} visible={activeView === 'backup'} />
       </main>
+
+      <nav className="tabbar" aria-label="Main">
+        {tabBar.map(([view, label, Mark]) => <button key={view} type="button" className={!activeSectionId && activeView === view ? 'is-active' : ''} onClick={() => { setNavOpen(false); openFeature(view); }}><Mark size={20}/><span>{label}</span></button>)}
+        <button type="button" aria-expanded={navOpen} aria-controls="app-sidebar" onClick={() => setNavOpen((value) => !value)}><Menu size={20}/><span>More</span></button>
+      </nav>
 
       {profileOpen && <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setProfileOpen(false); }}>
         <section className="profile-modal" role="dialog" aria-modal="true" aria-labelledby="profile-title">
