@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, CalendarPlus, Check, ChevronLeft, ChevronRight, Flame, Moon, Palmtree, Pause, RotateCcw, Sunrise, Timer } from 'lucide-react';
 import { BLOCK_MINUTES, DEFAULT_END, addDays, buildPlan, calendarFile, dayKey, daysBetween, onBreak, routines, toDate } from './data/studyPlan.js';
+import { Elapsed } from './Elapsed.jsx';
 import './daily.css';
 
 const STRIVER_SHEET = 'https://takeuforward.org/prep-hub/strivers-a2z-dsa-sheet';
@@ -39,7 +40,6 @@ function Block({ day, slot, time, completed, checks, onToggle, onCheck, onOpenTo
   const progress = blockProgress(day, slot, completed, checks);
   const groups = [...day[slot].reduce((map, item) => map.set(item.topicId, [...(map.get(item.topicId) || []), item]), new Map()).values()];
   const minutes = day[slot].reduce((sum, item) => sum + item.minutes, 0) + fixed.reduce((sum, task) => sum + task[2], 0);
-  const elapsed = session ? Math.floor((clock - session) / 1000) : 0;
   const Mark = slot === 'morning' ? Sunrise : Moon;
   return <section className={`plan-block plan-block--${slot}${progress.percent === 100 ? ' is-done' : ''}`}>
     <header>
@@ -68,7 +68,7 @@ function Block({ day, slot, time, completed, checks, onToggle, onCheck, onOpenTo
       {items[0].topicId.startsWith('a2z-') && <a className="plan-link plan-sheet" href={STRIVER_SHEET} target="_blank" rel="noreferrer">Striver A2Z sheet ↗</a>}
     </details>)}
     <button type="button" className="plan-timer" onClick={session ? onFinish : onStart}>
-      <Timer size={15}/>{session ? `Stop timer · ${Math.floor(elapsed / 60)}:${String(elapsed % 60).padStart(2, '0')}` : 'Start study timer'}
+      <Timer size={15}/>{session ? <>Stop timer · <Elapsed since={session}/></> : 'Start study timer'}
     </button>
   </section>;
 }

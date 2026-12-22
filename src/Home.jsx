@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ArrowRight, ChevronLeft, ChevronRight, Flame, Moon, Palmtree, Plus, Sunrise, Timer, Trash2 } from 'lucide-react';
 import { blockProgress, studyStreak, usePlan } from './DailyPlan.jsx';
 import { BLOCK_MINUTES, addDays, dayKey, daysBetween, routines, toDate } from './data/studyPlan.js';
+import { Elapsed } from './Elapsed.jsx';
 import './home.css';
 
 const format = (key, options) => toDate(key).toLocaleDateString('en-GB', options);
@@ -84,7 +85,6 @@ export function HomeView({ name, catalog, completed, itemData, sessions, activeS
     else onEvents([...events, { id: `event-${Date.now()}`, title: text, type: entry.type, date: selected, time: entry.time, company: '', status: 'Planned', notes: '' }]);
     setEntry({ ...entry, text: '' });
   };
-  const elapsed = activeSession ? Math.floor((clock - activeSession) / 1000) : 0;
   const hour = now.getHours();
 
   return <div className="page-content home-page">
@@ -105,7 +105,7 @@ export function HomeView({ name, catalog, completed, itemData, sessions, activeS
         <h2>{nowTitle}</h2>
         <p>{focus && !holiday ? nextTask(focus.slot) : holiday ? 'Nothing is planned. Enjoy the break.' : 'Add a to-do or look ahead on the calendar.'}</p>
       </div>
-      {!holiday && <button type="button" className="home-primary" onClick={activeSession ? onFinishSession : onStartSession}><Timer size={16}/>{activeSession ? `Stop · ${Math.floor(elapsed / 60)}:${String(elapsed % 60).padStart(2, '0')}` : 'Start timer'}</button>}
+      {!holiday && <button type="button" className="home-primary" onClick={activeSession ? onFinishSession : onStartSession}><Timer size={16}/>{activeSession ? <>Stop · <Elapsed since={activeSession}/></> : 'Start timer'}</button>}
       <button type="button" className="home-ghost" onClick={() => onOpenView('daily')}>Open timetable <ArrowRight size={14}/></button>
     </section>
 
