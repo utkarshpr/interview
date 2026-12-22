@@ -31,3 +31,18 @@
 .topic-notes strong { font-size:13.5px; }
 .topic-notes span { display:-webkit-box; overflow:hidden; color:var(--ui-muted); font-size:12.5px; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
 .topic-notes small { color:var(--ui-soft); font-size:12px; }
+
+/* Light mode fixes */
+.app-shell[data-theme="light"] .profile-button { color:#1b2634; }
+.app-shell[data-theme="light"] .profile-copy small { color:#5b6a63; }
+.app-shell[data-theme="light"] .page-content .summary-card.summary-card--lead { color:#131e2b; border-color:color-mix(in srgb,var(--ui-accent) 30%,#e2e7ec); background:linear-gradient(150deg,color-mix(in srgb,var(--ui-accent) 16%,#fff),#f8fafb 70%) !important; }
+.app-shell[data-theme="light"] .page-content .summary-card.summary-card--lead :is(.summary-label,.summary-foot,.overall-number,.overall-number span) { color:#22303e; }
+.app-shell[data-theme="light"] .page-content .summary-card.summary-card--lead .summary-icon { color:#1f6045; background:color-mix(in srgb,var(--ui-accent) 16%,#fff); }
+.app-shell[data-theme="light"] .page-content :is(a.plan-link,button.plan-link) { color:#1f6e4b; }
+.app-shell[data-theme="light"] .page-content .calendar-weekdays span { color:#5b6775; }
+.app-shell[data-theme="light"] .page-content .item-level--hard { color:#a5362c; }
+.app-shell[data-theme="light"] .page-content .item-level--medium { color:#8a5a0c; }
+.app-shell[data-theme="light"] .page-content .item-level--easy { color:#1f6e4b; }
+.app-shell[data-theme="light"] .palette { border-color:#dfe4ea; background:#fff; color:#18202c; }
+.app-shell[data-theme="light"] .palette-input { border-color:#e6eaef; }
+.app-shell[data-theme="light"] .palette-row.is-active { background:#eef2f5; }
