@@ -7,10 +7,11 @@ import { HLDWhiteboard, LLDStudio } from './DesignViews.jsx';
 import { DailyPlanBanner, DailyPlanView, defaultPlanSettings } from './DailyPlan.jsx';
 import { ItemNote } from './NoteModal.jsx';
 import { onBreak } from './data/studyPlan.js';
+import { HomeView } from './Home.jsx';
 import { supabase, supabaseConfigured, adminEmail } from './supabase.js';
 import { biometricEnabled, verifyBiometric, enableBiometric, disableBiometric, useBiometric } from './biometric.js';
 import { AnimatePresence, LazyMotion, MotionConfig, domAnimation, m as motion } from 'framer-motion';
-import { ArrowRight, BookOpen, Download, Menu, Moon, Sun, X, CalendarDays, ChartNoAxesCombined, ChevronDown, Cloud, Code2, Database, Eye, EyeOff, Layers3, LayoutDashboard, CalendarCheck, LoaderCircle, LockKeyhole, LogOut, Mail, Map as MapIcon, Mic2, Network, PencilLine, Repeat2, ShieldCheck, Sparkles, StickyNote } from 'lucide-react';
+import { ArrowRight, BookOpen, Download, Menu, Moon, Sun, X, CalendarDays, ChartNoAxesCombined, ChevronDown, Cloud, Code2, Database, Eye, EyeOff, Layers3, LayoutDashboard, CalendarCheck, House, LoaderCircle, LockKeyhole, LogOut, Mail, Map as MapIcon, Mic2, Network, PencilLine, Repeat2, ShieldCheck, Sparkles, StickyNote } from 'lucide-react';
 
 const STORAGE_KEY = 'backend-atlas.progress.v1';
 const fmt = new Intl.NumberFormat('en');
@@ -301,7 +302,7 @@ function AdminLogin({setupRequired=false,onSubmit,busy,error,onDevPreview}){
 function LearningApp({ catalog, onLogout }) {
   const [store, setStore] = useState(readStore);
   const [activeSectionId, setActiveSectionId] = useState(null);
-  const [activeView, setActiveView] = useState('overview');
+  const [activeView, setActiveView] = useState('home');
   const [expandedTopicId, setExpandedTopicId] = useState(null);
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('all');
@@ -582,7 +583,7 @@ function LearningApp({ catalog, onLogout }) {
     setStore((current) => ({ activeProfileId: id, profiles: [...current.profiles, { id, name: clean, completed: [], itemData: {}, sessions: [], activeSession: null }] }));
     setProfileOpen(false);
     setActiveSectionId(null);
-    setActiveView('overview');
+    setActiveView('home');
     setExpandedTopicId(null);
     setProfileDraft('');
   }
@@ -591,25 +592,26 @@ function LearningApp({ catalog, onLogout }) {
     setStore((current) => ({ ...current, activeProfileId: id }));
     setProfileMenu(false);
     setActiveSectionId(null);
-    setActiveView('overview');
+    setActiveView('home');
     setExpandedTopicId(null);
   }
 
   function resetProgress() {
     if (!window.confirm(`Clear all progress for ${profile.name}? This only affects this local profile.`)) return;
-    setStore((current) => ({ ...current, profiles: current.profiles.map((entry) => entry.id === current.activeProfileId ? { ...entry, completed: [], itemData: {}, sessions: [], activeSession: null, activeInterview: null, mockHistory: [] } : entry) }));
+    setStore((current) => ({ ...current, profiles: current.profiles.map((entry) => entry.id === current.activeProfileId ? { ...entry, completed: [], itemData: {}, sessions: [], activeSession: null, activeInterview: null, mockHistory: [], todos: [] } : entry) }));
   }
 
   return (
     <div className="app-shell" data-theme={theme} data-fx={fx !== 'none' ? fx : undefined}>
       <aside id="app-sidebar" className={`sidebar${navOpen ? ' is-open' : ''}`} onClick={(event) => { if (event.target.closest('.nav-link, .brand')) setNavOpen(false); }}>
-        <button className="brand" onClick={openOverview} aria-label="Go to dashboard">
+        <button className="brand" onClick={() => openFeature('home')} aria-label="Go to home">
           <span className="brand-mark"><span /><span /><span /><span /></span>
           <span className="brand-copy"><strong>Backend Atlas</strong><small>V2 · Senior engineer workspace</small></span>
         </button>
         <div className="side-main">
+          <button className={`nav-link ${activeView === 'home' ? 'is-active' : ''}`} onClick={() => openFeature('home')}><House size={16}/><span>Home</span></button>
           <button className={`nav-link ${activeView === 'daily' ? 'is-active' : ''}`} onClick={() => openFeature('daily')}><CalendarCheck size={16}/><span>Daily timetable</span></button>
-          <button className={`nav-link ${activeView === 'overview' ? 'is-active' : ''}`} onClick={openOverview}><LayoutDashboard size={16}/><span>Overview</span></button>
+          <button className={`nav-link ${activeView === 'overview' ? 'is-active' : ''}`} onClick={openOverview}><LayoutDashboard size={16}/><span>Curriculum overview</span></button>
           <button className={`nav-link roadmap-nav ${activeView === 'roadmap' ? 'is-active' : ''}`} onClick={openRoadmap}><MapIcon size={16}/><span>24-week roadmap</span></button>
         </div>
         {navGroups.map((group) => <div className="nav-group" key={group.id}>
@@ -649,7 +651,7 @@ function LearningApp({ catalog, onLogout }) {
       <main className="main-area">
         <header className="topbar">
           <button className="nav-toggle" aria-label={navOpen ? 'Close navigation' : 'Open navigation'} aria-expanded={navOpen} aria-controls="app-sidebar" onClick={() => setNavOpen((value) => !value)}>{navOpen ? <X size={20}/> : <Menu size={20}/>}</button>
-          <div className="breadcrumbs"><span>Learning workspace</span><b>/</b><strong>{activeSection ? activeSection.title : ({ daily:'Daily timetable', roadmap:'24-week roadmap', practice:'Practice answers', coding:'Coding practice', mock:'Mock interview', flashcards:'Flashcards', notes:'Notes', calendar:'Interview & event calendar', dbcheck:'Database status', hldboard:'HLD whiteboard', lld:'LLD practice', insights:'Progress insights', backup:'Backup & sync' }[activeView] || 'Overview')}</strong></div>
+          <div className="breadcrumbs"><span>Learning workspace</span><b>/</b><strong>{activeSection ? activeSection.title : ({ home:'Home', daily:'Daily timetable', roadmap:'24-week roadmap', practice:'Practice answers', coding:'Coding practice', mock:'Mock interview', flashcards:'Flashcards', notes:'Notes', calendar:'Interview & event calendar', dbcheck:'Database status', hldboard:'HLD whiteboard', lld:'LLD practice', insights:'Progress insights', backup:'Backup & sync' }[activeView] || 'Curriculum overview')}</strong></div>
           <div className="top-actions">
             {installEvent && <button className="install-button" onClick={installApp} title="Install Backend Atlas as an app"><Download size={15}/><span>Install app</span></button>}
             <button className="mode-toggle" onClick={() => setPaletteOpen(true)} aria-label="Search everything" title="Search everything (⌘K)"><Icon name="search" size={16}/></button>
@@ -687,7 +689,8 @@ function LearningApp({ catalog, onLogout }) {
           setFilter={setFilter}
           searchRef={searchRef}
           onBack={openOverview}
-        /> : activeView === 'daily' ? <DailyPlanView catalog={catalog} completed={completed} itemData={profile?.itemData || {}} sessions={profile?.sessions || []} activeSession={profile?.activeSession} clock={clock} settings={planSettings} onSettings={updatePlan} onToggle={toggleItem} onOpenTopic={openTopic} onOpenView={openFeature} onStartSession={startSession} onFinishSession={finishSession}/>
+        /> : activeView === 'home' ? <HomeView name={profile?.name === 'My learning plan' ? '' : profile?.name} catalog={catalog} completed={completed} itemData={profile?.itemData || {}} sessions={profile?.sessions || []} activeSession={profile?.activeSession} clock={clock} settings={planSettings} todos={profile?.todos || []} events={profile?.events || []} reviewCount={reviewItems.length} onTodos={(todos) => updateProfileData('todos',todos)} onEvents={(events) => updateProfileData('events',events)} onOpenView={openFeature} onStartSession={startSession} onFinishSession={finishSession}/>
+        : activeView === 'daily' ? <DailyPlanView catalog={catalog} completed={completed} itemData={profile?.itemData || {}} sessions={profile?.sessions || []} activeSession={profile?.activeSession} clock={clock} settings={planSettings} onSettings={updatePlan} onToggle={toggleItem} onOpenTopic={openTopic} onOpenView={openFeature} onStartSession={startSession} onFinishSession={finishSession}/>
         : activeView === 'roadmap' ? <RoadmapView catalog={catalog} completed={completed} itemData={profile?.itemData || {}} now={clock} onOpenTopic={openTopic} />
         : activeView === 'practice' ? <PracticeView catalog={catalog} itemData={profile?.itemData || {}} completed={completed} onSaveAnswer={savePracticeAnswer} />
         : activeView === 'coding' ? <CodingPracticeView catalog={catalog} itemData={profile?.itemData || {}} onSaveCoding={saveCodingWork} />

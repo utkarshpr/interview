@@ -23,7 +23,7 @@ export function usePlan(catalog, settings) {
   return useMemo(() => buildPlan(catalog, settings), [catalog, settings.startDate, settings.endDate, settings.doneBefore, settings.breaks]);
 }
 
-function studyStreak(sessions, itemData, completed, checks, breaks) {
+export function studyStreak(sessions, itemData, completed, checks, breaks) {
   const days = new Set(sessions.map((session) => session.date));
   completed.forEach((id) => { if (itemData[id]?.touchedAt) days.add(dayKey(new Date(itemData[id].touchedAt))); });
   Object.entries(checks).forEach(([key, on]) => { if (on) days.add(key.slice(0, 10)); });
