@@ -38,9 +38,9 @@ For normal login, a Supabase project and its single admin account are required. 
 2. In Supabase Auth, create the single admin user with the email and password you want, and disable public sign-ups. Change/reset the password through Supabase Auth in the dashboard when needed; the stored password hash cannot be read back or safely edited as plaintext SQL.
 3. Run [`supabase/schema.sql`](supabase/schema.sql) in the SQL Editor, then run the final commented `INSERT` query with the admin email to add its Auth UUID to the one-row allowlist.
 4. Add the app URL (usually `http://localhost:5173`) to the Supabase Auth redirect URL list, restart Vite, and sign in through the Backend Atlas login page.
-5. Open **Backup & sync** and upload the first device's data. Sign in on another device with the same admin account to restore or sync it.
+5. Sign in on each device with the same admin account. Syncing starts by itself; the top bar shows its status.
 
-The database allowlist and row-level security protect the backup table, and the login gate checks both the configured admin email and database allowlist. Changes sync automatically while open and conflicts require a choice. The browser client never needs a service-role secret.
+The database allowlist and row-level security protect the backup table, and the login gate checks both the configured admin email and database allowlist. While the app is open, changes sync automatically and work from both devices is combined. Changes made offline sync when you reconnect. The browser client never needs a service-role secret.
 
 Learner profiles and notes are saved in browser `localStorage`; the admin sign-in requires a working Supabase connection. Download JSON backups periodically. Current daily reminder notifications appear while the app is open; closed-app push delivery needs a deployed push sender and VAPID configuration.
 

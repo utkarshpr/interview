@@ -46,3 +46,11 @@
 .app-shell[data-theme="light"] .palette { border-color:#dfe4ea; background:#fff; color:#18202c; }
 .app-shell[data-theme="light"] .palette-input { border-color:#e6eaef; }
 .app-shell[data-theme="light"] .palette-row.is-active { background:#eef2f5; }
+
+/* Sync status in the top bar */
+.sync-chip { display:inline-flex; align-items:center; gap:7px; min-height:34px; padding:0 11px; border:1px solid var(--ui-border); border-radius:10px; background:transparent; color:var(--ui-muted); font-size:12px; white-space:nowrap; cursor:pointer; }
+.sync-chip i { width:7px; height:7px; border-radius:50%; background:#3f9f6e; }
+.sync-chip--syncing i,.sync-chip--offline i { background:#e5a04d; }
+.sync-chip--error { border-color:#d9685c; }
+.sync-chip--error i { background:#d9685c; }
+@media (max-width:700px) { .sync-chip { padding:0 9px; } .sync-chip--synced span,.sync-chip--syncing span { display:none; } }

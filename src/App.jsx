@@ -1,3 +1,4 @@
+import { useCloudSync } from './sync/useCloudSync.js';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { roadmap } from './data/roadmap.js';
 import { BackupView, CalendarView, CloudSyncPanel, CodingPracticeView, FlashcardsView, DatabaseCheckView, InsightsView, MockInterviewView, NotesView, PracticeView } from './FeatureViews.jsx';
@@ -83,6 +84,7 @@ function App() {
 
 function LearningApp({ catalog, onLogout }) {
   const [store, setStore] = useState(readStore);
+  const sync = useCloudSync(store, setStore);
   const [activeSectionId, setActiveSectionId] = useState(null);
   const [activeView, setActiveView] = useState('home');
   const [expandedTopicId, setExpandedTopicId] = useState(null);
@@ -427,6 +429,7 @@ function LearningApp({ catalog, onLogout }) {
           <button className="nav-toggle" aria-label={navOpen ? 'Close navigation' : 'Open navigation'} aria-expanded={navOpen} aria-controls="app-sidebar" onClick={() => setNavOpen((value) => !value)}>{navOpen ? <X size={20}/> : <Menu size={20}/>}</button>
           <div className="breadcrumbs"><span>Learning workspace</span><b>/</b><strong>{activeSection ? activeSection.title : ({ home:'Home', daily:'Timetable', roadmap:'24-week roadmap', practice:'Practice answers', coding:'Coding practice', mock:'Mock interview', flashcards:'Flashcards', notes:'Notes', calendar:'Interview & event calendar', dbcheck:'Database status', hldboard:'HLD whiteboard', lld:'LLD practice', insights:'Progress insights', backup:'Backup & sync' }[activeView] || 'Curriculum overview')}</strong></div>
           <div className="top-actions">
+            {sync.status !== 'off' && <button type="button" className={`sync-chip sync-chip--${sync.status}`} onClick={() => openFeature('backup')} title={sync.message} aria-label={`Sync: ${sync.message}`}><i/><span>{{ synced: 'Synced', syncing: 'Syncing', offline: 'Offline', error: 'Sync problem' }[sync.status]}</span></button>}
             {installEvent && <button className="install-button" onClick={installApp} title="Install Backend Atlas as an app"><Download size={15}/><span>Install app</span></button>}
             <button className="mode-toggle" onClick={() => setPaletteOpen(true)} aria-label="Search everything" title="Search everything (⌘K)"><Icon name="search" size={16}/></button>
             <button className="mode-toggle" onClick={toggleColorMode} aria-label={isLight ? 'Switch to dark mode' : 'Switch to light mode'} title={isLight ? 'Switch to dark mode' : 'Switch to light mode'}>{isLight ? <Moon size={16}/> : <Sun size={16}/>}</button>
@@ -486,7 +489,7 @@ function LearningApp({ catalog, onLogout }) {
           onContinue={startNext}
           completed={completed}
         />}</Suspense></motion.div>
-        <CloudSyncPanel store={store} onRestore={(cloudStore) => { if (cloudStore?.profiles?.length) setStore(cloudStore); }} visible={activeView === 'backup'} />
+        {activeView === 'backup' && <CloudSyncPanel sync={sync}/>}
       </main>
 
       <nav className="tabbar" aria-label="Main">

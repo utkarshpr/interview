@@ -5,10 +5,6 @@ import { resolveTopicContent } from './data/topicContent.js';
 import { codingExtras } from './data/codingExtras.js';
 import { guideFor } from './data/codingGuide.js';
 import { supabase } from './supabase.js';
-const stableStringify = (value) => JSON.stringify(value, (_key, item) => item && typeof item === 'object' && !Array.isArray(item)
-  ? Object.keys(item).sort().reduce((sorted, key) => { sorted[key] = item[key]; return sorted; }, {})
-  : item);
-
 const number = new Intl.NumberFormat('en');
 const GO_TEMPLATE = `package main
 
@@ -259,95 +255,19 @@ export function BackupView({ profile, onImport }) {
   return <div className="page-content feature-page"><FeatureHeader eyebrow="PORTABLE DATA" title="Back up your learning" subtitle="Download a copy of this learner profile or restore it in another browser. Your data stays under your control."/><div className="backup-grid"><article className="backup-card"><span className="backup-card-icon">JSON</span><h2>Full profile backup</h2><p>Includes completion, notes, confidence, review reminders, study sessions, saved answers, and mock interviews.</p><button className="primary-button" onClick={exportJson}>Download JSON backup</button></article><article className="backup-card"><span className="backup-card-icon">CSV</span><h2>Notes and answers</h2><p>Export the text you have written in a spreadsheet-friendly format.</p><button className="secondary-button" onClick={exportCsv}>Download notes CSV</button></article><article className="backup-card"><span className="backup-card-icon">↥</span><h2>Restore a backup</h2><p>Choose a Backend Atlas JSON backup. It replaces data for the current local profile.</p><label className="secondary-button import-button">Choose backup file<input type="file" accept="application/json,.json" onChange={(event) => { const file=event.target.files?.[0]; if(file && window.confirm('Replace this profile with the selected backup?')) importFile(file); event.target.value=''; }}/></label></article></div>{message && <p className="backup-message" role="status">{message}</p>}</div>;
 }
 
-export function CloudSyncPanel({ store, onRestore, visible = true }) {
-  const [session, setSession] = useState(null);
-  const [message, setMessage] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [remote, setRemote] = useState(null);
-  const [linked, setLinked] = useState(false);
-  const [conflict, setConflict] = useState(false);
-  const [lastSync, setLastSync] = useState('');
-  const serialized = stableStringify(store);
-  const syncKey = session?.user?.id ? `backend-atlas.synced.${session.user.id}` : '';
-
-  useEffect(() => {
-    if (!supabase) return;
-    supabase.auth.getSession().then(({ data }) => setSession(data.session));
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => setSession(nextSession));
-    return () => listener.subscription.unsubscribe();
-  }, []);
-
-  useEffect(() => {
-    if (!supabase || !session?.user) { setRemote(null); setLinked(false); return; }
-    let cancelled = false;
-    setBusy(true); setConflict(false);
-    supabase.from('learner_backups').select('payload,updated_at').eq('user_id', session.user.id).maybeSingle().then(({ data, error }) => {
-      if (cancelled) return;
-      if (error) setMessage(`Could not read cloud data: ${error.message}`);
-      setRemote(data || null);
-      const isLinked = localStorage.getItem(syncKey) === 'yes';
-      setLinked(isLinked);
-      setLastSync(data?.updated_at || '');
-      if (isLinked && data?.payload && data.updated_at && stableStringify(data.payload) !== serialized) {
-        const previousSync = localStorage.getItem(`${syncKey}.time`);
-        if (previousSync && new Date(data.updated_at).getTime() > new Date(previousSync).getTime()) setConflict(true);
-      }
-      if (!data) setMessage('Signed in. Upload this device’s learning data to start syncing.');
-      else if (!isLinked) setMessage('Cloud data is available. Choose which copy to keep on this device.');
-      else setMessage(`Connected · last cloud update ${new Date(data.updated_at).toLocaleString()}`);
-      setBusy(false);
-    });
-    return () => { cancelled = true; };
-  }, [session?.user?.id]);
-
-
-  async function upload(force = false) {
-    if (!supabase || !session?.user) return;
-    setBusy(true);
-    const { data: current, error: readError } = await supabase.from('learner_backups').select('payload,updated_at').eq('user_id', session.user.id).maybeSingle();
-    if (readError) { setMessage(`Could not check cloud version: ${readError.message}`); setBusy(false); return; }
-    if (!force && lastSync && current?.updated_at && new Date(current.updated_at).getTime() > new Date(lastSync).getTime()) {
-      setConflict(true); setRemote(current); setMessage('Cloud data changed on another device. Choose which version to keep before syncing.'); setBusy(false); return;
-    }
-    const { data: userData } = await supabase.auth.getUser();
-    const payload = store;
-    const { error } = await supabase.from('learner_backups').upsert({ user_id:userData.user.id, payload, updated_at:new Date().toISOString() }, { onConflict:'user_id' });
-    if (error) setMessage(`Sync failed: ${error.message}`);
-    else {
-      const savedAt = new Date().toISOString();
-      localStorage.setItem(syncKey, 'yes'); localStorage.setItem(`${syncKey}.time`, savedAt); setLinked(true); setConflict(false); setLastSync(savedAt);
-      setRemote({ payload, updated_at:savedAt }); setMessage(`Synced this device · ${new Date(savedAt).toLocaleTimeString()}`);
-    }
-    setBusy(false);
-  }
-
-  function restoreCloud() {
-    if (!remote?.payload) return;
-    if (!window.confirm('Replace all learner profiles on this device with the cloud copy?')) return;
-    onRestore(remote.payload); localStorage.setItem(syncKey, 'yes'); localStorage.setItem(`${syncKey}.time`, remote.updated_at || new Date().toISOString()); setLinked(true); setConflict(false); setLastSync(remote.updated_at || ''); setMessage('Cloud data restored to this device. Syncing is on.');
-  }
-
-  useEffect(() => {
-    if (!supabase || !session?.user || !linked || busy || conflict) return;
-    const timer = window.setTimeout(() => { if (serialized !== stableStringify(remote?.payload || null)) upload(); }, 1300);
-    return () => window.clearTimeout(timer);
-  }, [serialized, linked, session?.user?.id, busy, conflict, remote?.updated_at]);
-
-  useEffect(() => {
-    if (!supabase || !session?.user || !linked) return;
-    const timer = window.setInterval(async () => {
-      const { data } = await supabase.from('learner_backups').select('payload,updated_at').eq('user_id', session.user.id).maybeSingle();
-      if (!data || !data.updated_at || data.updated_at === lastSync) return;
-      if (stableStringify(data.payload) === stableStringify(store)) { setLastSync(data.updated_at); return; }
-      if (serialized !== stableStringify(remote?.payload || null)) { setRemote(data); setConflict(true); }
-      else { onRestore(data.payload); setRemote(data); setLastSync(data.updated_at); setMessage(`Updated from cloud · ${new Date(data.updated_at).toLocaleTimeString()}`); }
-    }, 30000);
-    return () => window.clearInterval(timer);
-  }, [linked, session?.user?.id, lastSync, serialized]);
-
-  const panel = !supabase ? <section className="sync-panel"><div className="sync-panel-heading"><span className="backup-card-icon">☁</span><div><h2>Cloud sync with Supabase</h2><p>Sign in once to keep your learner profiles available across devices.</p></div></div><div className="sync-setup"><strong>Connect your Supabase project</strong><p>Add the project URL and publishable key to <code>.env.local</code>, then restart the dev server. Never put a service role key in the browser.</p><pre>VITE_SUPABASE_URL=https://your-project.supabase.co<br/>VITE_SUPABASE_PUBLISHABLE_KEY=your-publishable-key<br/>VITE_ADMIN_EMAIL=admin@example.com</pre><p>Run <code>supabase/schema.sql</code>, create one Auth user, disable public sign-ups, and add that user to the admin allowlist.</p></div></section>
-    : <section className="sync-panel"><div className="sync-panel-heading"><span className="backup-card-icon">☁</span><div><h2>Cloud sync with Supabase</h2><p>Your learning data stays private to your signed-in account.</p></div></div>{session?.user ? <><div className="sync-account"><span>Signed in as <strong>{session.user.email}</strong></span><button className="secondary-button" onClick={() => supabase.auth.signOut()}>Sign out</button></div>{!linked && <div className="sync-choice"><p>{remote?.payload ? 'This device has local learning data and the account has cloud data.' : 'No cloud copy exists yet. Upload this device’s data to start cross-device sync.'}</p>{remote?.payload && <button className="secondary-button" disabled={busy} onClick={restoreCloud}>Use cloud copy on this device</button>}<button className="primary-button" disabled={busy} onClick={() => upload(true)}>Upload this device’s data</button></div>}{linked && <div className="sync-actions"><button className="primary-button" disabled={busy} onClick={() => upload()}>{busy ? 'Syncing…' : 'Sync now'}</button><span>{lastSync ? `Last synced ${new Date(lastSync).toLocaleString()}` : 'Syncing changes automatically'}</span></div>}{conflict && <div className="sync-conflict"><strong>Changes found on another device</strong><p>Choose the complete cloud snapshot or keep this device’s snapshot.</p><button className="secondary-button" onClick={restoreCloud}>Use cloud copy</button><button className="primary-button" onClick={() => upload(true)}>Keep this device</button></div>}{message && <p className="sync-message" role="status">{message}</p>}</> : <div className="sync-signin"><p>Sign in through the Backend Atlas admin login page to manage cloud sync.</p>{message && <p className="sync-message" role="status">{message}</p>}</div>}</section>;
-  return <div className="page-content feature-page cloud-sync-host" style={{ display:visible ? undefined : 'none', paddingTop:0 }}>{panel}</div>;
+export function CloudSyncPanel({ sync }) {
+  const label = { synced: 'In step', syncing: 'Syncing…', offline: 'Offline', error: 'Sync problem', off: 'Not signed in' }[sync.status];
+  return <div className="page-content feature-page cloud-sync-host" style={{ paddingTop:0 }}>
+    {!supabase ? <section className="sync-panel"><div className="sync-panel-heading"><span className="backup-card-icon">☁</span><div><h2>Cloud sync with Supabase</h2><p>Sign in once to keep your learner profiles available across devices.</p></div></div><div className="sync-setup"><strong>Connect your Supabase project</strong><p>Add the project URL and publishable key to <code>.env.local</code>, then restart the dev server. Never put a service role key in the browser.</p><pre>VITE_SUPABASE_URL=https://your-project.supabase.co<br/>VITE_SUPABASE_PUBLISHABLE_KEY=your-publishable-key<br/>VITE_ADMIN_EMAIL=admin@example.com</pre><p>Run <code>supabase/schema.sql</code>, create one Auth user, disable public sign-ups, and add that user to the admin allowlist.</p></div></section>
+    : <section className="sync-panel">
+      <div className="sync-panel-heading"><span className="backup-card-icon">☁</span><div><h2>Sync between your devices</h2><p>Happens by itself when you’re signed in. Work from both devices is combined.</p></div></div>
+      {sync.email ? <>
+        <div className="sync-account"><span>Signed in as <strong>{sync.email}</strong></span><button className="secondary-button" onClick={() => supabase.auth.signOut()}>Sign out</button></div>
+        <p role="status"><strong>{label}</strong>{sync.message ? ` · ${sync.message}` : ''}{sync.at ? ` Last checked ${new Date(sync.at).toLocaleTimeString()}.` : ''}</p>
+        <button className="primary-button" onClick={sync.syncNow} disabled={sync.status === 'syncing'}>Sync now</button>
+      </> : <p>Sign in to start syncing.</p>}
+    </section>}
+  </div>;
 }
 
 export function DatabaseCheckView() {
