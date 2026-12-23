@@ -95,7 +95,7 @@ export function HomeView({ name, catalog, completed, itemData, sessions, activeS
   return <div className="page-content home-page">
     <header className="home-hero">
       <div>
-        <span>{format(today, { weekday: 'long', day: 'numeric', month: 'long' })}</span>
+        <span>{!todayPlan || todayPlan.type === 'off' ? 'Holiday' : `Day ${todayPlan.number} of ${plan.studyDays}`}</span>
         <h1>{hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'}{name ? `, ${name}` : ''}</h1>
       </div>
       <dl>
@@ -186,7 +186,7 @@ export function HomeView({ name, catalog, completed, itemData, sessions, activeS
 
           <div className="home-selected">
             <h3>{format(selected, { weekday: 'long', day: 'numeric', month: 'long' })}</h3>
-            <p>{!selectedPlan ? 'Outside your study plan.' : selectedPlan.type === 'off' ? <><Palmtree size={13}/> Holiday</> : `${routines(selectedPlan).title} · ${percentOf(selectedPlan)}% done`}</p>
+            <p>{!selectedPlan ? 'Outside your study plan.' : selectedPlan.type === 'off' ? <><Palmtree size={13}/> Holiday</> : `Day ${selectedPlan.number} · ${routines(selectedPlan).title} · ${percentOf(selectedPlan)}% done`}</p>
             {eventsOn(selected).map((event) => <div className="home-event" key={event.id}><i className="mark-event"/><span>{event.time && `${event.time} · `}{event.title}</span><small>{event.type}</small></div>)}
             <ul className="home-todos">{todos.filter((todo) => todo.date === selected).map((todo) => <TodoRow key={todo.id} todo={todo} today={today} onToggle={toggleTodo} onRemove={removeTodo}/>)}</ul>
             <form className="home-add" onSubmit={addEntry}>

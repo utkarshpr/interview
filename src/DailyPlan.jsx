@@ -146,8 +146,8 @@ export function DailyPlanView({ catalog, completed, itemData, sessions, activeSe
     <header className="plan-hero">
       <div>
         <span className="plan-eyebrow">{day.type === 'off' ? 'Plan paused' : `Day ${day.number} of ${plan.studyDays} · ${routines(day).title}`}</span>
-        <h1>{selected === today ? 'Today' : label(selected)}</h1>
-        <p>{day.type === 'off' ? 'Holiday. Nothing is planned, so enjoy the break.' : percent === 100 ? 'Both blocks done. Great work, rest well.' : percent >= 50 ? 'More than halfway. Finish strong.' : percent > 0 ? 'Good start. Keep going, one tick at a time.' : `${label(selected)} · start with the first box.`}</p>
+        <h1>{selected === today ? 'Today' : day.type === 'off' ? 'Holiday' : `Day ${day.number}`}</h1>
+        <p>{day.type === 'off' ? 'Holiday. Nothing is planned, so enjoy the break.' : percent === 100 ? 'Both blocks done. Great work, rest well.' : percent >= 50 ? 'More than halfway. Finish strong.' : percent > 0 ? 'Good start. Keep going, one tick at a time.' : 'Start with the first box.'}</p>
       </div>
       <div className="plan-ring" style={{ '--p': `${percent * 3.6}deg` }} role="img" aria-label={`${percent}% of this day done`}><span>{percent}%</span></div>
     </header>
@@ -192,7 +192,7 @@ export function DailyPlanView({ catalog, completed, itemData, sessions, activeSe
         const a = blockProgress(entry, 'morning', completed, checks), b = blockProgress(entry, 'night', completed, checks);
         const full = a.percent === 100 && b.percent === 100;
         return <button type="button" key={entry.date} className={`plan-day${entry.date === selected ? ' is-selected' : ''}${entry.date === today ? ' is-today' : ''}${full ? ' is-full' : ''}`} aria-pressed={entry.date === selected} onClick={() => setSelected(entry.date)}>
-          <small>{label(entry.date, { weekday: 'short' })}</small><b>{toDate(entry.date).getDate()}</b>
+          <small>{entry.type === 'off' ? 'Off' : 'Day'}</small><b>{entry.type === 'off' ? '–' : entry.number}</b>
           <span>{entry.type === 'off' ? <Palmtree size={12}/> : full ? <Check size={12}/> : a.done + b.done ? '•' : ''}</span>
         </button>;
       })}
